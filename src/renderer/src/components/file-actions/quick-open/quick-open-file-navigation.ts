@@ -6,6 +6,7 @@ import { statUserOpenedPath } from '@/lib/files/access/user-opened-local-path'
 import { isPathOutsideAllowedDirectoriesError } from '../../../../../shared/file-access/local-file-access'
 import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
 import { detectLanguage } from '../../../../../shared/editor-language/editor-language-detect'
+import { lineRevealNeedsSourceView } from '@/components/editor/view-mode/markdown-preview-controls'
 import { joinPath, getRelativePathInsideRoot } from '@/lib/path'
 import { useAppStore } from '@/store'
 import { isMissingRuntimePathError } from '@/runtime/files/metadata/runtime-file-metadata-client'
@@ -174,7 +175,7 @@ export async function openQuickOpenFile(
     if (!fileId) {
       return
     }
-    if (detectLanguage(filePath) === 'markdown') {
+    if (lineRevealNeedsSourceView(filePath, detectLanguage(filePath))) {
       useAppStore.getState().setMarkdownViewMode(fileId, 'source')
     }
     scheduleEditorLineReveal(

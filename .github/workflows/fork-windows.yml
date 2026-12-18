@@ -1,4 +1,4 @@
-name: Fork sync and Windows release
+name: Fork Windows build from latest stable release
 
 on:
   schedule:
@@ -29,36 +29,49 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-      - name: Merge upstream without rewriting fork history
+      - name: Update fork from the latest upstream stable tag
         id: merge
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          git fetch --no-tags https://github.com/stablyai/orca.git refs/heads/main
-          upstream=$(git rev-parse FETCH_HEAD)
-          if ! git merge-base --is-ancestor "$upstream" HEAD; then
-            git config user.name 'github-actions[bot]'
-            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            if ! git merge --no-ff --no-commit "$upstream"; then
-              # Only an in-progress merge with unmerged paths can be recovered here.
-              git rev-parse --verify MERGE_HEAD >/dev/null
-              [[ -n $(git ls-files --unmerged) ]] || exit 1
-            fi
-            # GITHUB_TOKEN cannot update workflows. Keep the fork's automation under local control.
-            echo 'Upstream workflow changes kept out of this sync' >> "$GITHUB_STEP_SUMMARY"
-            git diff --name-status HEAD..."$upstream" -- .github/workflows >> "$GITHUB_STEP_SUMMARY"
-            git restore --source=HEAD --staged --worktree -- .github/workflows
-            if [[ -n $(git ls-files --unmerged) ]]; then
-              git diff --name-only --diff-filter=U | tee -a "$GITHUB_STEP_SUMMARY"
-              echo '::error::Resolve conflicts locally and push main. Nothing was pushed.'
+          version=$(gh api repos/stablyai/orca/releases/latest --jq \
+            'select(.draft == false and .prerelease == false) | .tag_name')
+          stable='^v[0-9]+\.[0-9]+\.[0-9]+$'
+          [[ $version =~ $stable ]]
+          read -r previous base < .github/fork-upstream
+          [[ $base =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$base" HEAD
+          if [[ $previous != main ]]; then
+            [[ $previous =~ $stable ]]
+            printf '%s\n' "$previous" "$version" | sort -V -C || { echo '::error::Refusing a downgrade'; exit 1; }
+          fi
+          git fetch --no-tags https://github.com/stablyai/orca.git "refs/tags/$version"
+          upstream=$(git rev-parse 'FETCH_HEAD^{commit}')
+          echo "Upstream $version at $upstream" >> "$GITHUB_STEP_SUMMARY"
+          sha=$(git rev-parse HEAD)
+          if [[ $previous == "$version" ]]; then
+            [[ $base == "$upstream" ]] || { echo '::error::Upstream release tag moved'; exit 1; }
+          else
+            # Release branches diverge. Use the last imported tree as the base and keep fork workflows.
+            git read-tree "$base"
+            git restore --source="$upstream" --staged -- .github/workflows
+            base_tree=$(git write-tree)
+            if ! tree=$(git merge-tree --write-tree --name-only --merge-base="$base_tree" HEAD "$upstream"); then
+              printf '%s\n' "$tree" | tee -a "$GITHUB_STEP_SUMMARY"
+              echo '::error::Stable release merge failed. No changes pushed.'
               exit 1
             fi
-            git commit -m "Merge stablyai/orca main (${upstream:0:12}) into fork"
-            git push origin HEAD:refs/heads/main
+            git read-tree "$tree"
+            git diff --cached --exit-code HEAD -- .github/workflows
+            printf '%s %s\n' "$version" "$upstream" > .github/fork-upstream
+            git add .github/fork-upstream
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            sha=$(git commit-tree "$(git write-tree)" -p HEAD -p "$upstream" -m "Sync stablyai/orca $version into fork")
+            git push origin "$sha:refs/heads/main"
           fi
-          sha=$(git rev-parse HEAD)
           if [[ $GITHUB_EVENT_NAME != workflow_dispatch ]]; then
             released=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq \
               '.[] | select(.draft == false and (.tag_name | test("^v[0-9.]+-hourly\\."))) | .target_commitish')
@@ -67,8 +80,6 @@ jobs:
               exit 0
             fi
           fi
-          version=$(gh api repos/stablyai/orca/releases/latest --jq .tag_name)
-          [[ $version =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           echo "upstream_version=$version" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
@@ -97,13 +108,14 @@ jobs:
         with:
           node-version-file: package.json
           package-manager-cache: false
-      - name: Resolve hourly version
+      - name: Verify stable source and retain the existing hourly updater channel
         id: identity
         shell: bash
         env:
           ORCA_PUBLISHED_VERSIONS: ${{ needs.sync.outputs.upstream_version }}
         run: |
           set -euo pipefail
+          [[ "v$(node -p "require('./package.json').version")" == "$ORCA_PUBLISHED_VERSIONS" ]]
           version=$(node config/scripts/release/versioning/hourly-build-version.mjs | sed -n 's/^version=//p')
           [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+-hourly\.[0-9]{12}$ ]]
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -178,6 +190,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ needs.sync.outputs.sha }}
           VERSION: ${{ needs.build.outputs.version }}
+          UPSTREAM: ${{ needs.sync.outputs.upstream_version }}
         shell: bash
         run: |
           set -euo pipefail
@@ -188,5 +201,5 @@ jobs:
             exit 0
           fi
           gh release create "v$VERSION" dist/* --repo "$GITHUB_REPOSITORY" --target "$SHA" \
-            --prerelease --title "Orca fork $VERSION" \
-            --notes "Unofficial unsigned Windows x64 build of $GITHUB_REPOSITORY at $SHA."
+            --prerelease --title "Orca Windows • based on stable $UPSTREAM" \
+            --notes "Unofficial unsigned Windows x64 build from https://github.com/stablyai/orca/releases/tag/$UPSTREAM with fork patches at $SHA. The hourly suffix preserves update compatibility."

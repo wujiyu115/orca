@@ -3,6 +3,8 @@ import {
   rankQuickOpenFiles
 } from '../../../../../shared/quick-open/quick-open-path-search'
 import { statUserOpenedPath } from '@/lib/files/access/user-opened-local-path'
+import { isPathOutsideAllowedDirectoriesError } from '../../../../../shared/file-access/local-file-access'
+import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
 import { detectLanguage } from '../../../../../shared/editor-language/editor-language-detect'
 import { joinPath, getRelativePathInsideRoot } from '@/lib/path'
 import { useAppStore } from '@/store'
@@ -10,7 +12,10 @@ import { isMissingRuntimePathError } from '@/runtime/files/metadata/runtime-file
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { toRuntimeWorktreeSelector } from '@/runtime/rpc/targets/runtime-worktree-selector'
 import type { RuntimeTerminalPathResolution } from '../../../../../shared/terminal/runtime-terminal-file-path'
-import { resolveWslRepoWorktreeBasePath } from '../../../../../shared/file-access/wsl-paths'
+import {
+  isWslUncPath,
+  resolveWslRepoWorktreeBasePath
+} from '../../../../../shared/file-access/wsl-paths'
 import {
   isQuickOpenAbsolutePath,
   type QuickOpenQueryTarget
@@ -51,7 +56,7 @@ export async function openQuickOpenFile(
       : path
   const isAbsolute = isQuickOpenAbsolutePath(selectedPath)
   let filePath = isAbsolute ? resolvePastedPath(selectedPath) : joinPath(root, selectedPath)
-  let relativePath = getRelativePathInsideRoot(filePath, root) ?? filePath
+  let relativePath: string
   const context = { ...route, worktreeId, worktreePath: root }
   const literalQuery = rawQuery?.trim().replace(/\\/g, '/')
   const normalizedSelection = selectedPath.replace(/\\/g, '/')
@@ -67,15 +72,12 @@ export async function openQuickOpenFile(
   if (isAbsolute && rawQuery && rawQuery.trim() !== selectedPath && target.kind !== 'environment') {
     try {
       const literalPath = resolvePastedPath(rawQuery.trim())
-      const literalStats = await statUserOpenedPath(context, literalPath)
+      const literalStats = await statQuickOpenPath(context, literalPath)
       assertCurrent()
       if (literalStats.isDirectory) {
         throw new Error(chooseFileNotDirectoryMessage())
       }
-      filePath = literalPath
-      relativePath = literalStats.escapesWorktree
-        ? filePath
-        : (getRelativePathInsideRoot(filePath, root) ?? filePath)
+      filePath = literalStats.filePath
       literalSelected = true
     } catch (error) {
       if (!isMissingRuntimePathError(error)) {
@@ -137,11 +139,12 @@ export async function openQuickOpenFile(
       relativePath = resolved.relativePath
     }
   } else {
-    const stats = await statUserOpenedPath(context, filePath)
+    const stats = await statQuickOpenPath(context, filePath)
     assertCurrent()
-    if (stats.escapesWorktree) {
-      relativePath = filePath
-    }
+    filePath = stats.filePath
+    relativePath = stats.escapesWorktree
+      ? filePath
+      : (getRelativePathInsideRoot(filePath, root) ?? filePath)
     if (stats.isDirectory) {
       throw new Error(chooseFileNotDirectoryMessage())
     }
@@ -181,6 +184,27 @@ export async function openQuickOpenFile(
       navigation.column,
       fileId
     )
+  }
+}
+
+async function statQuickOpenPath(context: RuntimeFileOperationArgs, filePath: string) {
+  try {
+    return { ...(await statUserOpenedPath(context, filePath)), filePath }
+  } catch (error) {
+    if (
+      context.target.kind !== 'local' ||
+      context.connectionId ||
+      window.api.platform?.get().platform !== 'win32' ||
+      !isWslUncPath(filePath) ||
+      (!isMissingRuntimePathError(error) && !isPathOutsideAllowedDirectoriesError(error))
+    ) {
+      throw error
+    }
+    const resolvedPath = await window.api.fs.resolveWslFileForOpen?.(filePath).catch(() => null)
+    if (!resolvedPath) {
+      throw error
+    }
+    return { filePath: resolvedPath, isDirectory: false, escapesWorktree: false }
   }
 }
 

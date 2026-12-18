@@ -66,4 +66,13 @@ export function registerLazyFilesystemSecondaryHandlers(context: FilesystemHandl
       await import('./source-control/filesystem-git-url-handlers')
     registerFilesystemGitUrlHandlers(context, ipc)
   })
+
+  const wslFileOpenChannel = 'fs:resolveWslFileForOpen'
+  clearChannels([wslFileOpenChannel])
+  registerLazyIpcHandleGroup([wslFileOpenChannel], async (ipc) => {
+    const { resolveWslFileForOpen } = await import('./reads/wsl-file-open')
+    ipc.handle(wslFileOpenChannel, (_event, filePath: unknown) =>
+      resolveWslFileForOpen(filePath, context.store)
+    )
+  })
 }

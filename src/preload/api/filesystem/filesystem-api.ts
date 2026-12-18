@@ -197,6 +197,8 @@ export type FilesystemApi = {
       wakeWslDistro?: boolean
       includeFileIdentity?: boolean
     }) => Promise<PathStat & { fileIdentity?: string }>
+    /** Windows desktop only: resolve a WSL link for an explicitly opened file. */
+    resolveWslFileForOpen?: (filePath: string) => Promise<string | null>
     /** Saves a JPEG converted from an attached HEIC/HEIF/TIFF where its chat keeps attachments. */
     saveConvertedImage: (args: {
       name: string

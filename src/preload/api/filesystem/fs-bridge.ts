@@ -189,6 +189,8 @@ export const fsApi = {
     access?: LocalFileAccess
     wakeWslDistro?: boolean
   }): Promise<PathStat> => ipcRenderer.invoke('fs:stat', args),
+  resolveWslFileForOpen: (filePath: string): Promise<string | null> =>
+    ipcRenderer.invoke('fs:resolveWslFileForOpen', filePath),
   saveConvertedImage: (args: {
     name: string
     bytes: Uint8Array

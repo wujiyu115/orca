@@ -229,7 +229,7 @@ function read(
     case 'items-by-kind':
     case 'context-floor':
     case 'running-turn':
-    case 'options-context':
+    case 'context-usage':
     case 'thread-goal-source':
     case 'claude-snapshot':
     case 'named-turn':
@@ -249,7 +249,6 @@ function read(
     case 'latest-prompt':
     case 'restart-progress':
     case 'outgrown-child':
-    case 'execution-output-matches':
       return readJournalDomainLifecycle(
         scope.db,
         { sessionId: scope.sessionId, epoch: scope.epoch },

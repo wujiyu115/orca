@@ -244,20 +244,15 @@ export function HostUpdatesSection(props: {
     return null
   }
   const updateSteps =
-    hostManualUpdateSteps(support, hostCapabilities, t, hostPlatform) ??
+    hostManualUpdateSteps(hostUpdateSupport, hostCapabilities, t, hostPlatform) ??
     // Arrived to update with nothing the phone can install: a desktop too old to take it from a
     // phone, or one whose updater hasn't found the version yet, updates from its own window.
-    (props.openUpdate && (!automatic || !orcaDue)
-      ? support && support.installMode !== 'interactive'
-        ? t('host.edit.updateStepsServer', 'Update Orca on the server, then restart it.')
-        : t('host.edit.updateStepsDesktop', 'On the computer, open Orca and check for updates.')
+    (props.openUpdate &&
+    (!automatic || (!orcaDue && orca.snapshot?.status.state !== 'not-available'))
+      ? t('host.edit.updateStepsDesktop', 'On the computer, open Orca and check for updates.')
       : null)
   if (listed.length === 0 && !orcaDue && !servers.anyDue) {
-    const snapshotStatus = orca.snapshot?.status
-    const upToDate =
-      snapshotStatus?.state === 'not-available' &&
-      !snapshotStatus.delayedUpdate &&
-      support?.automatic === true
+    const upToDate = orca.snapshot?.status.state === 'not-available'
     return (
       <>
         <SettingsSection

@@ -7,13 +7,7 @@ import type { RuntimeAccessGrant } from '../../../shared/remote-runtime/host-cat
 
 export type MobileApi = {
   listNetworkInterfaces: () => Promise<{
-    interfaces: {
-      name: string
-      address: string
-      hasDefaultRoute?: boolean
-      tunnel?: boolean
-      tailscale?: boolean
-    }[]
+    interfaces: { name: string; address: string; hasDefaultRoute?: boolean; tunnel?: boolean }[]
   }>
   getPairingQR: (args?: {
     address?: string

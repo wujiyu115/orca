@@ -272,7 +272,8 @@ export function useFileExplorerTreePaneState({
     loadDir,
     statPath,
     markPathAsDirectory,
-    setSelectedPath: setSingleSelectedPath
+    setSelectedPath: setSingleSelectedPath,
+    scrollRef
   })
 
   const nodeCommands = useFileExplorerNodeCommands({

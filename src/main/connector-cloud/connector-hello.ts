@@ -20,7 +20,6 @@ import {
 } from '../../../cloud/packages/connector-contract/src/wake-messages'
 import {
   CONNECTOR_CLOUD_BOT_SHARES_FEATURE,
-  CONNECTOR_ITEM_ASK_CARD_FEATURE,
   CONNECTOR_SHARE_NAMES_FEATURE
 } from '../../shared/connector-cloud-features'
 import type { ConnectorResult } from './connector-cloud-request'
@@ -39,8 +38,7 @@ import { jsonBytes } from './connector-snapshot'
 // handles every share delivery (share_resolved, share_accept, share_send); said whether or not
 // sharing is on, since while it is off each one is answered unsupported and the cloud keeps it.
 // answers.itemLinks: an agent's item link reaches the cloud only for an item this machine has
-// (connector-item-links.ts). item.ask.card: Slack item-question cards and standalone item_answer
-// deliveries, listed only while enabled and this machine handles itemAnswer.
+// (connector-item-links.ts).
 const FEATURES = [
   'answer',
   CONNECTOR_ANSWER_TEXT_FEATURE,
@@ -82,8 +80,6 @@ export type ConnectorHelloSaid = {
   triggers: ConnectorTrigger[]
   /** The key teammates seal held messages to; null from a machine without one (it holds nothing). */
   hostKey: string | null
-  /** Whether this machine advertises `item.ask.card` (host setting opted in and itemAnswer wired). */
-  itemAskCard: boolean
 }
 
 /**
@@ -100,17 +96,16 @@ export function connectorHelloSaid(
   const triggers = machine.triggers()
   // Only from a machine that takes share_send: without it, the cloud holds nothing for this machine.
   const hostKey = machine.shareSend?.hostKey() ?? null
-  const itemAskCard = Boolean(machine.itemAnswer && machine.itemAskCardsEnabled?.() === true)
   const { maxHelloBots } = CONNECTOR_CLIENT_LIMITS
   if (bots.length <= maxHelloBots) {
-    return { bots, paged: false, cut: false, triggers, hostKey, itemAskCard }
+    return { bots, paged: false, cut: false, triggers, hostKey }
   }
   if (cloudFeatures === null) {
-    return { bots: null, paged: false, cut: false, triggers, hostKey, itemAskCard }
+    return { bots: null, paged: false, cut: false, triggers, hostKey }
   }
   return cloudFeatures.has('bots.pages' satisfies ConnectorCloudFeature)
-    ? { bots, paged: true, cut: false, triggers, hostKey, itemAskCard }
-    : { bots: bots.slice(0, maxHelloBots), paged: false, cut: true, triggers, hostKey, itemAskCard }
+    ? { bots, paged: true, cut: false, triggers, hostKey }
+    : { bots: bots.slice(0, maxHelloBots), paged: false, cut: true, triggers, hostKey }
 }
 
 function helloBotPages(said: ConnectorHelloSaid) {
@@ -197,11 +192,7 @@ export function connectorHello(
     agents: [],
     projects: [],
     promptKinds: PROMPT_KINDS,
-    features: [
-      ...FEATURES,
-      ...(machine.prEvent ? ['prEvents'] : []),
-      ...(said.itemAskCard ? [CONNECTOR_ITEM_ASK_CARD_FEATURE] : [])
-    ],
+    features: machine.prEvent ? [...FEATURES, 'prEvents'] : FEATURES,
     sources: SOURCES,
     ...(botPages ? { botPages } : said.bots ? { bots: said.bots } : {})
   }

@@ -16,7 +16,7 @@ import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
 type RuntimePairingGeneratorFormProps = {
   intent: RuntimePairingIntent
   loopbackAddress: string
-  networkInterfaces: (RuntimePairingInterface & { tailscale?: boolean })[]
+  networkInterfaces: RuntimePairingInterface[]
   disconnectedInterface: RuntimePairingInterface | null
   selectedAddress: string
   refreshingNetworkInterfaces: boolean
@@ -61,7 +61,7 @@ export function RuntimePairingGeneratorForm({
     : networkInterfaces
   const options: AddressOption[] = listedInterfaces.map((networkInterface) => ({
     value: networkInterface.address,
-    label: describeNetworkAddress(networkInterface, t)
+    label: describeNetworkAddress(networkInterface.name, networkInterface.address, t)
   }))
   const intentOptions: { value: RuntimePairingIntent; label: string; description: string }[] = [
     {

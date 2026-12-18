@@ -46,8 +46,7 @@ export function useMarkdownPreviewAnnotationRenderers({
     sourceRelativePath,
     activeAnnotationBlockKey,
     setActiveAnnotationBlockKey,
-    annotationSelection,
-    setAnnotationSelection,
+    annotationSelectionRef,
     activeReviewCommentId,
     attentionReviewCommentId,
     addDiffComment,
@@ -76,13 +75,12 @@ export function useMarkdownPreviewAnnotationRenderers({
         return null
       }
       const commentsForBlock = getMarkdownCommentsForRange(range)
-      const startLine = range.startLine === range.endLine ? undefined : range.startLine
-      const activeSelectedText =
-        annotationSelection?.blockKey === blockKey ? annotationSelection.selectedText : undefined
 
       const handleSubmit = async (body: string): Promise<boolean> => {
+        const startLine = range.startLine === range.endLine ? undefined : range.startLine
+        const selection = annotationSelectionRef.current
         const selectedText =
-          activeSelectedText ??
+          (selection?.blockKey === blockKey ? selection.selectedText : undefined) ??
           annotationQuote ??
           getMarkdownReviewHighlightedText(content, { startLine, lineNumber: range.endLine })
         const result = await addDiffComment(commentOwner, {
@@ -123,7 +121,7 @@ export function useMarkdownPreviewAnnotationRenderers({
               const selectedText = block
                 ? getMarkdownAnnotationSelectedText(block, window.getSelection())
                 : undefined
-              setAnnotationSelection(selectedText ? { blockKey, selectedText } : null)
+              annotationSelectionRef.current = selectedText ? { blockKey, selectedText } : null
               setActiveAnnotationBlockKey((current) => (current === blockKey ? null : blockKey))
             }}
           >
@@ -133,12 +131,7 @@ export function useMarkdownPreviewAnnotationRenderers({
             <MarkdownPreviewAnnotationComposer
               key={diffCommentOwnerKey(commentOwner)}
               lineNumber={range.endLine}
-              startLine={startLine}
-              quote={
-                formatMarkdownReviewCardQuote(activeSelectedText) ??
-                annotationQuote ??
-                getMarkdownReviewCardQuote(content, { startLine, lineNumber: range.endLine })
-              }
+              startLine={range.startLine === range.endLine ? undefined : range.startLine}
               onCancel={() => setActiveAnnotationBlockKey(null)}
               onSubmit={handleSubmit}
             />
@@ -235,8 +228,7 @@ export function useMarkdownPreviewAnnotationRenderers({
       activeReviewCommentId,
       attentionReviewCommentId,
       addDiffComment,
-      annotationSelection,
-      setAnnotationSelection,
+      annotationSelectionRef,
       clearDeliveredDiffComments,
       copiedReviewNoteId,
       deleteDiffComment,

@@ -14,7 +14,6 @@ import {
   type RemoteRuntimeOneLink
 } from '../../../../shared/remote-runtime/control/remote-runtime-one-link'
 import { RemoteRuntimeClientError } from '../../../../shared/remote-runtime/remote-runtime-client-error'
-import { loadBrowserHub } from '../../../browser/hub/browser-hub-loader'
 import { prepareBrowserClientHostPlacement } from '../../../browser/client-hosts/lifecycle/browser-client-host-placement-preparation'
 import {
   closePairedRuntimeBrowserClientHostEnvironment,
@@ -146,10 +145,7 @@ export async function prepareTeammateViewBrowserPlacement(
       }
       return probe
     },
-    startHost: async (input) => {
-      await loadBrowserHub()
-      return startPairedRuntimeBrowserClientHost(input)
-    },
+    startHost: startPairedRuntimeBrowserClientHost,
     closeHost: closePairedRuntimeBrowserClientHostEnvironment
   })
 }

@@ -164,8 +164,6 @@ export function journalSqlReads(
     latestPrompt: async () => (await read({ kind: 'latest-prompt' })).prompt,
     restartProgress: async (cursor) => (await read({ kind: 'restart-progress', cursor })).progress,
     outgrownChild: async (input) => (await read({ kind: 'outgrown-child', input })).child,
-    executionOutputMatches: async (probe, signal) =>
-      (await read({ kind: 'execution-output-matches', probe }, { signal })).matchedIndices,
     contextFloor: async () => (await read({ kind: 'context-floor' })).floor,
     cursor: async () => (await metadata()).cursor,
     physicalCursor: async (signal) => (await metadata(signal)).physicalCursor,
@@ -210,8 +208,7 @@ export function journalSqlReads(
       (await read({ kind: 'running-turn', root: options?.root }, options)).running,
     threadGoalSource: async () => (await read({ kind: 'thread-goal-source' })).source,
     claudeSnapshot: async () => (await read({ kind: 'claude-snapshot' })).snapshot,
-    optionsContext: async (includeUsage) =>
-      (await read({ kind: 'options-context', includeUsage })).context,
+    contextUsage: async () => (await read({ kind: 'context-usage' })).usage,
     visitItems: async (filter, visit) => {
       const { signal, running, agentId } = filter
       const selection: JournalItemKindsSelection =

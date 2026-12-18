@@ -62,10 +62,10 @@ export function routeBotOpen(
     console.warn('[ownership] Failed to route bot open to owner window:', {
       botId: bot.id,
       targetKind: target.kind,
-      reason: target.kind === 'web' ? 'delivery_failed' : reason
+      reason
     })
-    // Keep the sender's link error visible.
-    if (target.kind !== 'file' && target.kind !== 'web') {
+    // Keep the sender's file error visible.
+    if (target.kind !== 'file') {
       routeWorkspaceSelectionToOwner(homeWorkspaceKey, bot.hostId)
     }
     onResult?.(false)

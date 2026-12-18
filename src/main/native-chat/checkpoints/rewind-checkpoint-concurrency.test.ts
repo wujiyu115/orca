@@ -791,12 +791,11 @@ describe('RewindCheckpointService bounded restore fence wait and abort-aware sco
             itemBody: async () => ({
               kind: 'message' as const,
               role: 'user' as const,
-              blocks: [{ type: 'text' as const, text: 'hello' }]
+              parts: [{ type: 'text' as const, text: 'hello' }]
             }),
-            submission: async () => null,
-            automationResultNotes: async () => ({ items: [], submissions: [] })
+            submission: async () => null
           },
-          prepareHandover: async () => ({ carried: null, personal: true }),
+          prepareHandover: async () => null,
           resolveDispatch
         },
         fence: 1,

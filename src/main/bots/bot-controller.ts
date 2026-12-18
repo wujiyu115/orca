@@ -40,7 +40,7 @@ import {
   knownBotPicture,
   readBotHomePicture
 } from './bot-avatar-revision'
-import { allocateBotHome, makeBotsHome, type BotsHomeCreateInput } from './bot-home-allocation'
+import { allocateBotHome, makeBotsHome, type BotsHomeCreateInput } from './bot-home-workspace'
 import { withoutBotHandover } from './bot-side-chat-handover'
 import { suspendBotOwnSkillsSync } from './bot-own-skills-suspend'
 import { newBotRecord } from './bot-new-record'

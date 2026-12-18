@@ -10,8 +10,7 @@ import {
   editorBufferIdOfView,
   editorBufferSiblingViewIds
 } from '@/store/slices/editor/buffers/editor-buffer-views'
-import { isCodeViewTab } from './editor-code-view-tab'
-import type { EditorSaveTrigger } from './editor-save-disk-precondition'
+import { isCodeViewTab, type EditorSaveTrigger } from './editor-save-disk-precondition'
 import { canAutoSaveOpenFile } from '../../autosave/editor-autosave'
 import { captureEditorDiscardGeneration } from '../flush/editor-discard-epoch'
 

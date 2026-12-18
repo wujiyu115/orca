@@ -8,8 +8,7 @@ import { PiRpcCompaction } from './rpc-compaction'
 import { PiRpcContextUsage } from './rpc-context-usage'
 import { PiRpcUsageReadBack } from './rpc-usage-read-back'
 import { PiRpcMessages, piRpcSkippedEventNotice } from './rpc-messages'
-import { PiRpcPromptDelivery } from './prompts/rpc-prompt-delivery'
-import { piAssistantFailure } from './prompts/rpc-assistant-failure'
+import { PiRpcPromptDelivery, piRpcFailureFact } from './prompts/rpc-prompt-delivery'
 import { PiRpcIdleCheck } from './rpc-idle-check'
 import { piRpcRetryActivity, piRpcRetryFailure } from './rpc-retry-activity'
 import { piRpcSkippedEvent, type PiRpcMessage } from './rpc-protocol'
@@ -33,22 +32,19 @@ export class PiRpcTurns {
   private ended = false
   private adopted?: 'idle' | 'ended'
   private failure?: AgentSessionFailureFact
-  /** Settles once the failure's credential source is known. */
-  private failureSource?: Promise<void>
   private opening = false
 
   constructor(private readonly deps: PiRpcTurnDeps) {
-    const context = new PiRpcContextUsage(deps, () => (this.stopped ? undefined : this.active))
-    this.compaction = new PiRpcCompaction(context, deps)
+    const context = new PiRpcContextUsage()
+    this.compaction = new PiRpcCompaction(context)
     this.messages = new PiRpcMessages(deps.generation, context)
     this.usage = new PiRpcUsageReadBack(context, deps, () => this.ended)
     this.idleCheck = new PiRpcIdleCheck({
-      request: async () => (await Promise.all([deps.request('get_state'), this.failureSource]))[0],
+      request: () => deps.request('get_state'),
       prepareObservation: deps.prepareStateObservation,
       current: (revision) =>
         !this.ended && this.settling && !this.compaction.running && revision === this.revision,
       settled: (state) => {
-        deps.onStateObserved?.(state)
         this.usage.modelInForce(state.model ?? undefined)
         this.finish()
       },
@@ -213,7 +209,6 @@ export class PiRpcTurns {
 
   stop(): void {
     this.stopped = true
-    this.deps.onInterrupt?.()
   }
 
   beginCommand(command: StructuredAgentSessionCommandRun): void {
@@ -293,7 +288,7 @@ export class PiRpcTurns {
     this.deps.claimHistory?.()
   }
 
-  private messageEnded({ role, stopReason, errorMessage, provider }: PiRpcMessage): void {
+  private messageEnded({ role, stopReason, errorMessage }: PiRpcMessage): void {
     if (role !== 'system') {
       // A run's first message is the prompt that started it; later user echoes consume queued inputs.
       if (role === 'user' && !this.awaitingRunTrigger) {
@@ -302,16 +297,10 @@ export class PiRpcTurns {
       this.awaitingRunTrigger = false
     }
     if (role === 'assistant') {
-      const failed =
+      this.failure =
         stopReason === 'error'
-          ? piAssistantFailure(errorMessage || 'Pi request failed', provider, this.deps.accountDir)
+          ? piRpcFailureFact(errorMessage || 'Pi request failed', 'providerResponseFailed')
           : undefined
-      this.failure = failed?.failure
-      this.failureSource = failed?.checked?.then((fact) => {
-        if (this.failure === failed.failure) {
-          this.failure = fact
-        }
-      })
     }
   }
 

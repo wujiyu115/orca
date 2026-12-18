@@ -10,7 +10,6 @@ export type AgentStatusNotifyListener = (event: IpcMainEvent, ...args: any[]) =>
 
 export type AgentStatusNotifyRegistrar = {
   on(channel: string, listener: AgentStatusNotifyListener): void
-  removeListener?(channel: string, listener: AgentStatusNotifyListener): void
   removeAllListeners?(channel: string): void
 }
 

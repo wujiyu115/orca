@@ -158,7 +158,7 @@ export abstract class RuntimeOrchestrationDatabaseAccess extends OrcaRuntimeWith
   }
 
   /** Offers restored mail a few mailboxes at a time; stops on DB close or host shutdown. */
-  protected readonly restoredMailRedrive = createRuntimeRestoredMailRedrive({
+  private readonly restoredMailRedrive = createRuntimeRestoredMailRedrive({
     hasDb: () => this._orchestrationDb !== null,
     closedForQuit: () => this.orchestrationDbClosedForQuit,
     resolveTarget: (handle) => this.resolveStructuredMailboxTarget(handle),

@@ -203,7 +203,6 @@ export function useNativeChatTranscriptWindow({
     )
   }
 
-  const hasSlots = slots.length > 0
   const scrollToEnd = useCallback(() => {
     const container = scrollRef.current
     if (!isVisible || !container) {
@@ -212,7 +211,7 @@ export function useNativeChatTranscriptWindow({
     finishReaderTakeover()
     endAlign()
     // Without windowed rows the virtualizer sees zero height, but unwindowed failure rows may still fill the container.
-    if (virtualizer.scrollElement && hasSlots) {
+    if (virtualizer.scrollElement && slots.length > 0) {
       virtualizer.scrollToEnd({ behavior: 'auto' })
       return
     }
@@ -225,10 +224,10 @@ export function useNativeChatTranscriptWindow({
   }, [
     endAlign,
     finishReaderTakeover,
-    hasSlots,
     isVisible,
     programmaticScrollMarks,
     scrollRef,
+    slots.length,
     virtualizer
   ])
 

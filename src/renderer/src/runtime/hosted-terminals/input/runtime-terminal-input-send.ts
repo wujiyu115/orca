@@ -2,7 +2,6 @@ import { isTerminalInputTooLargeWithDeferredMeasurement } from '../../../../../s
 import { recordRuntimeTerminalInputForPtyId } from './runtime-terminal-input-recording'
 import { callRuntimeRpc } from '../../rpc/calls/runtime-rpc-call'
 import { getRemoteRuntimePtyOwner } from '../identity/remote-runtime-pty-owner'
-import type { RemotePtyOwner } from '../streams/runtime-terminal-data-subscription'
 import type { TerminalInputKind } from '../../../../../shared/terminal/input/terminal-input-kind'
 import { noteTerminalWebglAtlasTyping } from '@/lib/pane-manager/terminal-rendering/terminal-webgl-atlas-rebuild-interaction'
 import type { RuntimeTerminalSend } from '../../../../../shared/terminal/runtime/runtime-terminal-send-contract'
@@ -13,9 +12,7 @@ const DESKTOP_RUNTIME_CLIENT = { id: 'orca-desktop', type: 'desktop' } as const
 export function sendRuntimePtyInput(
   ptyId: string,
   data: string,
-  inputKind: TerminalInputKind,
-  owner?: RemotePtyOwner,
-  admissionSignal?: AbortSignal
+  inputKind: TerminalInputKind
 ): boolean {
   const tooLarge = isTerminalInputTooLargeWithDeferredMeasurement(data)
   if (tooLarge === true) {
@@ -30,27 +27,22 @@ export function sendRuntimePtyInput(
     void tooLarge
       .then((resolvedTooLarge) => {
         if (!resolvedTooLarge) {
-          sendRuntimePtyInputWithinLimit(ptyId, data, inputKind, owner, admissionSignal)
+          sendRuntimePtyInputWithinLimit(ptyId, data, inputKind)
         }
       })
       .catch(() => {})
     return true
   }
-  return sendRuntimePtyInputWithinLimit(ptyId, data, inputKind, owner, admissionSignal)
+  return sendRuntimePtyInputWithinLimit(ptyId, data, inputKind)
 }
 
 // Only local writes accept launch kind; terminal.send’s query-reply kind is mobile-only, so host classifies desktop remote writes by bytes.
 function sendRuntimePtyInputWithinLimit(
   ptyId: string,
   data: string,
-  inputKind: TerminalInputKind,
-  pinnedOwner?: RemotePtyOwner,
-  admissionSignal?: AbortSignal
+  inputKind: TerminalInputKind
 ): boolean {
-  if (admissionSignal?.aborted || (pinnedOwner && !pinnedOwner.isCurrent())) {
-    return false
-  }
-  const owner = pinnedOwner ?? getRemoteRuntimePtyOwner(ptyId)
+  const owner = getRemoteRuntimePtyOwner(ptyId)
   if (!owner) {
     if (!captureOwnershipHeldInput(ptyId, data, inputKind)) {
       window.api.pty.write(ptyId, data, inputKind)
@@ -63,7 +55,7 @@ function sendRuntimePtyInputWithinLimit(
     owner.target,
     'terminal.send',
     { terminal: owner.terminal, text: data, client: DESKTOP_RUNTIME_CLIENT },
-    { timeoutMs: 15_000, admissionSignal }
+    { timeoutMs: 15_000 }
   )
     .then((result) => {
       if (result.send.accepted === true) {

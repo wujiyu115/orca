@@ -18,8 +18,7 @@ import {
 import {
   activeRendererPtys,
   rendererVisibilityKnownPtys,
-  visibleRendererPtys,
-  visibleRendererPtySince
+  visibleRendererPtys
 } from './visibility-state'
 import {
   collectPtysHeldBySlot,
@@ -64,7 +63,6 @@ export function detachPtyFromSlot(
   }
   activeRendererPtys.delete(id)
   visibleRendererPtys.delete(id)
-  visibleRendererPtySince.delete(id)
   rendererVisibilityKnownPtys.delete(id)
   detachPtyHiddenGateStateForWindowMove(id)
   // Without a live receiver, skip foreground resync so hidden daemon PTYs stay backgrounded on close.

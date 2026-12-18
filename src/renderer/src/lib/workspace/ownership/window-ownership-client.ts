@@ -66,8 +66,7 @@ export {
   claimWindowItems,
   focusWindowByKey,
   releaseWindowItem,
-  releaseWindowItems,
-  waitForInitialOwnershipSync
+  releaseWindowItems
 } from './window-ownership-rpc'
 
 const EMPTY_SNAPSHOT: WindowOwnershipSnapshot = {

@@ -139,7 +139,6 @@ function journalConversationOwnership(
     provider: view.provider,
     providerSessionId,
     conversationName: view.conversationName,
-    leaseNeverAcquired: view.leaseNeverAcquired,
     ownerObservation: view.ownerObservation,
     role: 'head',
     key: headKey ?? {

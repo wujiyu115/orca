@@ -12,8 +12,7 @@ export function launchConfigsEqual(
   if (
     a.agentCommand !== b.agentCommand ||
     a.agentArgs !== b.agentArgs ||
-    a.ompResumeFilePath !== b.ompResumeFilePath ||
-    a.forkParentSessionId !== b.forkParentSessionId
+    a.ompResumeFilePath !== b.ompResumeFilePath
   ) {
     return false
   }

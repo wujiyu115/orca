@@ -40,9 +40,6 @@ vi.mock('./backend-catalog-ipc-registration', () => ({
   installBackendWindowsGitEnvironment: async () => () => {},
   registerBackendCatalogIpcHandlers: () => () => {}
 }))
-vi.mock('./backend-window-host', () => ({
-  installBackendWindowHost: () => ({ dispose: () => {} })
-}))
 vi.mock('./backend-integration-ipc-registration', () => ({
   registerBackendIntegrationIpcHandlers: () => {}
 }))

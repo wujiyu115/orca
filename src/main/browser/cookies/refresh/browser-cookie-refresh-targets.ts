@@ -1,4 +1,3 @@
-import { whenBrowserRoutePartitionsReady } from '../../routing/partitions/browser-route-partition-retirement-gate'
 import { browserCookieImportFailure } from '../../../../shared/browser/cookies/browser-cookie-import-failure-copy'
 import type {
   BrowserCookieRefreshSource,
@@ -13,9 +12,6 @@ type JarLookup = { partition: string | null } | { notHosted: true }
 
 /** The jar a target names, without binding one; a paired server this desktop doesn't host is `notHosted`. */
 async function refreshJar(target: BrowserCookieRefreshTarget): Promise<JarLookup> {
-  if (target.environmentId || target.sshTargetId) {
-    await whenBrowserRoutePartitionsReady()
-  }
   try {
     if (target.environmentId) {
       const { getPairedRuntimeBrowserClientRouteIdentity } =

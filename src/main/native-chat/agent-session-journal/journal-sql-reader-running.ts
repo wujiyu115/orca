@@ -1,19 +1,11 @@
-import type {
-  JournalSqlReaderOperation,
-  JournalSqlReaderResult
-} from './journal-sql-reader-protocol'
+import type { JournalSqlReaderOperation } from './journal-sql-reader-protocol'
 import {
   describeJournalReaderOperation,
   recordJournalReaderRequest,
   type JournalReaderRunningRequest
 } from './journal-sql-reader-requests'
 
-export type PendingRead = {
-  operation: JournalSqlReaderOperation
-  chat?: string | null
-  resolve: (response: JournalSqlReaderResult, release?: () => void) => void
-  reject: (error: Error) => void
-}
+type PendingRead = { operation: JournalSqlReaderOperation; chat?: string | null }
 
 /** Replies are FIFO: the oldest unanswered request is running, or answered but not yet read. */
 export class JournalReaderRunningRecord {

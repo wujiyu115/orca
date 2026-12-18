@@ -4,8 +4,10 @@ import { mayShareEditorBackingFile } from '../file-ids/editor-file-ids'
 import { findFirstIndexedWorktree } from '../../../../lib/workspace/ownership/worktree-runtime-owner-index'
 import { getEditorFileOperationContext } from '@/lib/editor/file-operations/editor-file-operation-owner'
 import { getDiskBaselineSignature } from '../../../../../../shared/file-write/disk-baseline-signature'
-import { loadChunkWithRetry } from '@/app-shell/startup/lazy-with-retry'
-import { captureRuntimeTargetPairing } from '@/runtime/rpc/environment-revisions/runtime-target-pairing'
+import {
+  deleteRuntimePath,
+  deleteRuntimeRelativePath
+} from '@/runtime/files/mutations/runtime-file-mutation-client'
 import { statRuntimePath } from '@/runtime/files/metadata/runtime-file-metadata-client'
 import { selectWorktreesByRepo } from '../../../workspaces/catalog/workspace-record-fields'
 
@@ -24,27 +26,15 @@ export function deleteUntouchedUntitledFile(getState: () => AppState, file: Open
   } catch {
     return
   }
-  const pairing = captureRuntimeTargetPairing(context.target)
-  if (!pairing.isCurrent()) {
-    return
-  }
-  const guarded = { ...context, target: pairing.target }
   // Delete only still-empty placeholders; agents/external editors/paired clients may write unseen content.
-  void loadChunkWithRetry(() => import('@/runtime/files/mutations/runtime-file-mutation-client'), {
-    reloadKey: 'untitled-file-cleanup',
-    canRecover: () => false
-  })
-    .then(async ({ deleteRuntimePath, deleteRuntimeRelativePath }) => {
-      if (!pairing.isCurrent() || hasRetainedView()) {
-        return
-      }
-      const stat = await statRuntimePath(guarded, file.filePath)
+  void statRuntimePath(context, file.filePath)
+    .then(async (stat) => {
       if (stat.size !== 0 || hasRetainedView()) {
         return
       }
-      const deletedRemotely = await deleteRuntimeRelativePath(guarded, file.relativePath)
+      const deletedRemotely = await deleteRuntimeRelativePath(context, file.relativePath)
       if (!deletedRemotely && !owningRuntimeEnvironmentId && !hasRetainedView()) {
-        await deleteRuntimePath(guarded, file.filePath)
+        await deleteRuntimePath(context, file.filePath)
       }
     })
     .catch(() => {})

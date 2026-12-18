@@ -1,4 +1,3 @@
-import { afterDiffModelEdit } from './diff-section-bom-history'
 import { pathSpellingMatcher } from '../../../../../../shared/git/status/git-path-decoration'
 import { lazyWorktreeHostFoldsUnicodeSpellings } from '@/runtime/hosts/platform/worktree-host-folds-unicode-spellings'
 import { NO_RESOURCE_EVIDENCE } from '@/lib/workspace/ownership/workspace-copy-owner'
@@ -28,12 +27,7 @@ import { hasLayoutBox } from '@/lib/list-interaction/virtualized-hidden-row-meas
 import { Collapse } from '@/components/ui/collapse'
 import { DiffSectionSaveConflictBar } from './DiffSectionSaveConflictBar'
 import { onDiffModelEdit, useDiffModelLineEnding } from '../monaco-view/diff-model-line-ending'
-import { diffFileText } from '../monaco-view/diff-model-file-text'
-import {
-  diffSectionHasBom,
-  diffSectionSavedContent,
-  isEditableDiffSection
-} from './diff-section-types'
+import { isEditableDiffSection } from './diff-section-types'
 import { isEditorContentAtBaseline } from '../../model-lifetime/buffer-text/editor-content-dirty-state'
 import { appStoreActions } from '@/store/actions'
 
@@ -267,13 +261,8 @@ export const DiffSectionItem = memo(function DiffSectionItem({
     )
     const cleanupOriginalFindShortcut = installMonacoEditorFindShortcut(original)
     const cleanupModifiedFindShortcut = installMonacoEditorFindShortcut(modified)
-    const modelContentSub = onDiffModelEdit(modified, (event) => {
-      const text = modified.getValue()
-      const model = modified.getModel()
-      if (!model) {
-        return
-      }
-      const version = model.getAlternativeVersionId()
+    const modelContentSub = onDiffModelEdit(modified, () => {
+      const current = modified.getValue()
       setSections((prev) => {
         let changed = false
         const next = prev.map((s, i) => {
@@ -281,14 +270,6 @@ export const DiffSectionItem = memo(function DiffSectionItem({
             return s
           }
 
-          const bom = afterDiffModelEdit(
-            s.bom ?? { present: diffSectionHasBom(s) },
-            model.id,
-            version,
-            text,
-            event
-          )
-          const current = diffFileText(diffSectionSavedContent(s), text, bom.present)
           // Monaco holds a file with one line ending throughout, so an undone edit in a file that
           // mixes them never matches the loaded text exactly. Compare the way editor tabs do.
           const dirty = !isEditorContentAtBaseline(
@@ -298,7 +279,7 @@ export const DiffSectionItem = memo(function DiffSectionItem({
               : { content: s.modifiedContent, isBinary: false },
             false
           )
-          if (s.modifiedContent === current && s.dirty === dirty && s.bom === bom) {
+          if (s.modifiedContent === current && s.dirty === dirty) {
             return s
           }
 
@@ -307,7 +288,6 @@ export const DiffSectionItem = memo(function DiffSectionItem({
           return {
             ...s,
             modifiedContent: current,
-            bom,
             dirty,
             largeDiffRenderLimit: getLiveDiffSectionRenderLimit({
               section: s,

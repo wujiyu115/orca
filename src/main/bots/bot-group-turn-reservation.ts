@@ -19,8 +19,7 @@ export async function reserveGroupTurns(
   bots: readonly Bot[],
   botIds: readonly string[],
   /** A turn's own operation id, such as an automation run's derived message id. */
-  operationIdOf: (botId: string) => string | undefined = () => undefined,
-  isCurrent: () => boolean = () => true
+  operationIdOf: (botId: string) => string | undefined = () => undefined
 ): Promise<{
   turns: BotGroupTurn[]
   contexts: Map<string, string>
@@ -28,18 +27,10 @@ export async function reserveGroupTurns(
   completed: Awaited<ReturnType<typeof completedGroupReplies>>
 }> {
   const page = groups.store.roomMessages(group.id, threadId, 40)
-  const completed = await completedGroupReplies(
-    groups,
-    page,
-    { groupId: group.id, threadId },
-    isCurrent
-  )
-  const contexts = new Map<string, string>()
-  if (!isCurrent()) {
-    return { turns: [], contexts, history: [], completed }
-  }
+  const completed = await completedGroupReplies(groups, page, { groupId: group.id, threadId })
   // Remote answers are merged after that read, so one that arrived during it is in this context.
   const history = collectRemoteAnswers(groups, page)
+  const contexts = new Map<string, string>()
   const turns = botIds.flatMap((botId) => {
     const bot = bots.find((bot) => bot.id === botId)
     const member = group.members.find((member) => member.botId === botId)

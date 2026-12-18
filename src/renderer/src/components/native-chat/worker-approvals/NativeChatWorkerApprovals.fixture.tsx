@@ -236,26 +236,6 @@ function pane(
 
 export const oneOpen = defineFixture({ width: 760, render: () => pane([openBash]) })
 
-export const oneOpenWithSessionAllow = defineFixture({
-  width: 760,
-  render: () =>
-    pane([
-      {
-        approval: approval(
-          'apr_cua',
-          {
-            title: 'Allow Computer Use to use "ExampleApp"?',
-            detail: '{"app":"com.example.desktop"}',
-            reason: null
-          },
-          { allowForSession: true }
-        ),
-        at,
-        worker: docs
-      }
-    ])
-})
-
 export const twoOpen = defineFixture({ width: 760, render: () => pane([openBash, openDocs]) })
 
 export const openWithOwnPrompt = defineFixture({

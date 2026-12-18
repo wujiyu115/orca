@@ -44,7 +44,8 @@ import {
 import { useOpenFileNewModelLineEnding } from '../../model-lifetime/buffer-text/editor-new-model-line-ending'
 import { useDiffViewerEditorOptions } from './use-diff-viewer-editor-options'
 import { useDiffViewerOptionSync } from './use-diff-viewer-option-sync'
-import { diffModelContents } from './diff-model-file-text'
+import { diffModifiedFileText } from './diff-model-file-text'
+import { withoutByteOrderMark } from '../../../../../../shared/text/byte-order-mark'
 import { appStoreActions } from '@/store/actions'
 import { useEditorAutoFocusOwnerRef } from '../../commands/editor-command-owner-context'
 import { useMountedEditorPendingFocus } from '../../commands/pending-editor-focus-request'
@@ -57,7 +58,6 @@ export default function DiffViewer({
   modifiedModelKey,
   originalContent,
   modifiedContent,
-  savedContent,
   language: coreLanguage,
   filePath,
   relativePath,
@@ -138,12 +138,10 @@ export default function DiffViewer({
   }, [scrollToDiffCommentId, diffComments, worktreeId])
 
   // A draft keeps its captured owner across a same-tab rename but saves under the file's current path.
-  const contents = diffModelContents(originalContent, modifiedContent, savedContent)
-  const props = { relativePath, language, onSave, onContentChange, ...contents }
-  const propsRef = useRef(props)
+  const propsRef = useRef({ relativePath, language, onSave, originalContent, modifiedContent })
   useLayoutEffect(() => {
-    propsRef.current = props
-  })
+    propsRef.current = { relativePath, language, onSave, originalContent, modifiedContent }
+  }, [relativePath, language, onSave, originalContent, modifiedContent])
   const handleCreateComment = useCallback(
     async ({
       lineNumber,
@@ -245,6 +243,13 @@ export default function DiffViewer({
     setModifiedEditor(null)
   }, [unregisterDiffEditor])
 
+  const onSaveRef = useRef(onSave)
+  const onContentChangeRef = useRef(onContentChange)
+  useLayoutEffect(() => {
+    onSaveRef.current = onSave
+    onContentChangeRef.current = onContentChange
+  })
+
   const { setupCopy, toastNode } = useContextualCopySetup()
 
   const currentDiffModelPaths = useDiffViewerLargeDiffLifecycle({
@@ -304,15 +309,14 @@ export default function DiffViewer({
       setModifiedEditor(modifiedEditor)
 
       if (editable) {
-        const readText = () => propsRef.current.fileText(modifiedEditor.getValue())
         const cleanupSaveShortcut = installEditorSaveShortcut(
           modifiedEditor.getContainerDomNode(),
-          () => propsRef.current.onSave?.(readText())
+          () => onSaveRef.current?.(diffModifiedFileText(modifiedEditor, propsRef))
         )
         const cleanupOriginalFindShortcut = installMonacoEditorFindShortcut(originalEditor)
         const cleanupModifiedFindShortcut = installMonacoEditorFindShortcut(modifiedEditor)
         const modelContentSub = onDiffModelEdit(modifiedEditor, () =>
-          propsRef.current.onContentChange?.(readText())
+          onContentChangeRef.current?.(diffModifiedFileText(modifiedEditor, propsRef))
         )
         modifiedEditor.onDidDispose(() => {
           // Shortcut bridges and model subscriptions belong to this diff instance.
@@ -401,8 +405,8 @@ export default function DiffViewer({
             height="100%"
             className={wholeFileDiffTintClass(originalContent, modifiedContent)}
             language={language}
-            original={originalContent}
-            modified={contents.modelText}
+            original={withoutByteOrderMark(originalContent)}
+            modified={withoutByteOrderMark(modifiedContent)}
             theme={monacoTheme}
             loading={t('auto.components.editor.EditorContent.b2735221f5', 'Loading...')}
             onMount={handleMount}
@@ -419,7 +423,7 @@ export default function DiffViewer({
         <VimStatusBar
           editor={modifiedEditor}
           onSave={onSave}
-          getFileText={() => contents.fileText(modifiedEditor.getValue())}
+          getFileText={() => diffModifiedFileText(modifiedEditor, propsRef)}
         />
       )}
       {toastNode}

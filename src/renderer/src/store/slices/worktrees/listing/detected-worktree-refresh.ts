@@ -9,7 +9,6 @@ import {
   parseExecutionHostId,
   type ExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
-import { isWorktreeCatalogVersion } from '../../../../../../shared/worktree/catalog/catalog-version'
 import type { DetectedWorktreeListResult } from '../../../../../../shared/worktree/types'
 import type {
   HostQualifiedDetectedWorktreeResult,
@@ -244,13 +243,6 @@ export async function listDetectedWorktreesForRepoCoalesced(
       executionHostId: options.executionHostId,
       directSshAuthority: options.directSshAuthority
     }
-  }
-  if (
-    options.waitForStartupBatch &&
-    options.executionHostId === LOCAL_EXECUTION_HOST_ID &&
-    isWorktreeCatalogVersion(providerResult.result.catalogVersion)
-  ) {
-    await options.waitForStartupBatch()
   }
   if (!options.isStaleCatalogPublication?.(providerResult.result)) {
     await teardownMissingWorktreeTerminalsBestEffort(

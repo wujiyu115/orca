@@ -10,8 +10,7 @@ import {
 } from '../../../shared/window-ownership/window-claims'
 import { isBackgroundLaunch } from '../activation/foreground-activation-policy'
 import { safelyRevealWindow } from '../activation/focus-existing-window'
-import type { AppWindowEntry } from '../app-window-registry'
-import { appWindowByKey, isAppWindowRendererCrashed } from '../app-window-registry'
+import { appWindowByKey } from '../app-window-registry'
 import { ownerOf, ownerOfTab } from '../app-window-routing'
 import { openMainWindowIfAvailable, selectWorkspace } from './workspace-selection'
 
@@ -28,18 +27,18 @@ const pendingByWebContentsId = new Map<
 
 function trackWebContentsDisposal(contents: WebContents): void {
   const id = contents.id
-  if (readyWebContentsIds.has(id) || pendingByWebContentsId.has(id)) {
+  if (readyWebContentsIds.has(id)) {
     return
   }
+  readyWebContentsIds.add(id)
   contents.once('destroyed', () => {
     readyWebContentsIds.delete(id)
     pendingByWebContentsId.delete(id)
   })
 }
 
-function setPendingBotOpen(contents: WebContents, request: BotOpenRequest): void {
-  trackWebContentsDisposal(contents)
-  pendingByWebContentsId.set(contents.id, {
+function setPendingBotOpen(webContentsId: number, request: BotOpenRequest): void {
+  pendingByWebContentsId.set(webContentsId, {
     request,
     until: Date.now() + PENDING_BOT_OPEN_TTL_MS
   })
@@ -48,7 +47,6 @@ function setPendingBotOpen(contents: WebContents, request: BotOpenRequest): void
 /** Consume any buffered bot-open request for this window and mark it ready for live pushes. */
 export function consumePendingBotOpen(sender: WebContents): BotOpenRequest | null {
   trackWebContentsDisposal(sender)
-  readyWebContentsIds.add(sender.id)
   const entry = pendingByWebContentsId.get(sender.id)
   pendingByWebContentsId.delete(sender.id)
   if (!entry || Date.now() > entry.until) {
@@ -63,16 +61,12 @@ export function resetBotOpenRoutingState(): void {
   pendingByWebContentsId.clear()
 }
 
-function isCrashedWithoutReload(entry: AppWindowEntry): boolean {
-  return isAppWindowRendererCrashed(entry) && !entry.window.webContents.isLoadingMainFrame()
-}
-
 async function resolveOwnerWindow(
   ownerKey: string
 ): Promise<{ readonly window: BrowserWindow; readonly created: boolean } | null> {
   const live = appWindowByKey(ownerKey)
-  if (live) {
-    return isCrashedWithoutReload(live) ? null : { window: live.window, created: false }
+  if (live && !live.window.isDestroyed() && !live.window.webContents.isDestroyed()) {
+    return { window: live.window, created: false }
   }
   if (ownerKey !== MAIN_WINDOW_KEY) {
     return null
@@ -81,7 +75,7 @@ async function resolveOwnerWindow(
     return null
   }
   const reopened = appWindowByKey(MAIN_WINDOW_KEY)
-  if (!reopened || isCrashedWithoutReload(reopened)) {
+  if (!reopened || reopened.window.isDestroyed() || reopened.window.webContents.isDestroyed()) {
     return null
   }
   return { window: reopened.window, created: true }
@@ -117,7 +111,7 @@ async function deliverBotOpenToOwner(
     window.webContents.isLoadingMainFrame() ||
     !readyWebContentsIds.has(webContentsId)
   ) {
-    setPendingBotOpen(window.webContents, request)
+    setPendingBotOpen(webContentsId, request)
     return true
   }
   pendingByWebContentsId.delete(webContentsId)
@@ -161,9 +155,7 @@ export async function routeBotOpenInMain(request: BotOpenRequest): Promise<boole
     return true
   }
 
-  return await deliverBotOpenToOwner(homeOwnerKey, request, {
-    focus: request.target.kind !== 'web' || !request.target.background
-  })
+  return await deliverBotOpenToOwner(homeOwnerKey, request, { focus: true })
 }
 
 export function registerBotOpenRoutingIpc(

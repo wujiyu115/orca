@@ -226,7 +226,7 @@ export async function resolveNextHostAccount(input: {
       'managedHomePath' in account
         ? {
             home: account.managedHomePath,
-            checkLogin: () => hasCodexSubscription(account, now),
+            checkLogin: () => hasCodexSubscription(account),
             covered: false
           }
         : await readClaudeLogin?.(account)

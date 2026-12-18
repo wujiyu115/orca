@@ -104,7 +104,9 @@ export class ClaudeHookService {
     const isClaude = this.options.agent === 'claude'
     return getManagedScript(target, {
       source: this.options.source,
-      skipExternalClaudeHooks: isClaude,
+      skipWhenDevinImportsClaude: isClaude,
+      skipWhenGrokImportsClaude: isClaude,
+      skipWhenCursorImportsClaude: isClaude,
       decidesPreToolUse: isClaude,
       spoolToolEvents: isClaude && spoolTools
     })

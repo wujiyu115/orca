@@ -16,7 +16,6 @@ import {
 } from '../../ssh/remote-host/ssh-remote-platform'
 import { NODE_RUNTIME_PROMOTE_TIMEOUT_MS, remoteNodeRuntimeDir } from './orcad-remote-node-runtime'
 import { recordedRemoteNodeRuntimeProbeCommand } from './orcad-remote-node-runtime-recorded-probe'
-import { relayGcClaimPath } from './remote-install-gc-claim'
 import { ORCAD_INSTALL_MODEL } from './remote-install-model'
 
 const SECTION_END = '__ORCA_CACHED_SLOT_PROBE_END__'
@@ -38,9 +37,7 @@ export function cachedOrcadSlotProbeCommand(
         ...ORCAD_INSTALL_MODEL.requiredArtifacts(host, target),
         ORCAD_INSTALL_MODEL.installCompleteFilename
       ],
-      checkStages,
-      // A held cleanup claim means GC may be deleting the slot: never report it reusable.
-      relayGcClaimPath(remoteDir)
+      checkStages
     )
   ].join('; ')
 }

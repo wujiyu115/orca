@@ -104,13 +104,7 @@ export async function readBotItems(
   {
     chatIds,
     ...page
-  }: {
-    chatIds?: readonly string[] | null
-    closedCursor?: string
-    closedOnly?: boolean
-    /** Only Needs you items: no counts, closed items or linked-work joins. */
-    needsYouOnly?: boolean
-  } = {}
+  }: { chatIds?: readonly string[] | null; closedCursor?: string; closedOnly?: boolean } = {}
 ): Promise<BotItemRead<BotItemsListRead>> {
   try {
     const answer = readHostMethodReply(

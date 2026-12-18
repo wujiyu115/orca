@@ -116,11 +116,9 @@ function HarnessSwitcherBody({
   onClose,
   onNotePick,
   paneAgent,
-  onPaneChange,
-  loadingAgents
+  onPaneChange
 }: NativeChatHarnessSwitcherPopoverProps & {
   entries: AgentPickerEntry[]
-  loadingAgents?: number
   paneAgent: Agent | undefined
   onPaneChange: (agent: Agent) => void
 }): React.JSX.Element {
@@ -249,14 +247,7 @@ function HarnessSwitcherBody({
   // A pick resolves as a chat, never as the agent's preferred Terminal setup.
   // A live write in flight holds further picks, rail ones too, which it would drop.
   const writing = live.some((row) => pendingIds.has(row.id))
-  const pick: AgentLaunchPickerDropdownPick = (
-    agent,
-    draft,
-    entry,
-    _surface,
-    _permissionPicked,
-    modelPicked
-  ) => {
+  const pick: AgentLaunchPickerDropdownPick = (agent, draft, entry) => {
     if (writing) {
       return
     }
@@ -296,7 +287,7 @@ function HarnessSwitcherBody({
       ? switchOptionsFromChoices({ ...choices, options: { ...defaults, ...choices.options } })
       : undefined
     // Applied once the pick is saved, so a refused one changes nothing.
-    const writes = liveHarnessPick(picked, live, entry, modelPicked)
+    const writes = liveHarnessPick(picked, live, entry)
     lastSwitch.current = harnessSwitch.switchTo(agent).then((saved) => {
       if (saved) {
         writes.forEach(([row, next]) => onSetOption(row, next))
@@ -319,7 +310,6 @@ function HarnessSwitcherBody({
       inPopover
       effortDefault={false}
       agentDisabledReason={agentDisabledReason}
-      loadingAgents={loadingAgents}
       onPaneChange={onPaneChange}
       onSearchQueryChange={setSearchQuery}
       suppressEmptySearch={promptMatch !== null}
@@ -357,8 +347,8 @@ function ObservedHarnessSwitcherBody(
     onPaneChange: (agent: Agent) => void
   }
 ): React.JSX.Element {
-  const { entries, loadingAgents } = useHarnessSwitcherEntries(props.harnessSwitch, props.paneAgent)
-  return <HarnessSwitcherBody {...props} entries={entries} loadingAgents={loadingAgents} />
+  const entries = useHarnessSwitcherEntries(props.harnessSwitch, props.paneAgent)
+  return <HarnessSwitcherBody {...props} entries={entries} />
 }
 
 /** The launch picker as the composer's agent and model pick; mounted only while open. */

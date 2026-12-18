@@ -25,12 +25,6 @@ import { removeRemoteTreeCommand } from '../../ssh/remote-exec/ssh-remote-comman
 import { RELAY_INSTALL_LOCK_NAME } from '../../../shared/remote-runtime/relay/relay-install-lock-name'
 import { removeOwnedInstallLockCommand } from './remote-install-lock-owner-commands'
 import { isLocalInstallGateError } from './remote-install-local-gate'
-import { installLockBusyError } from './remote-install-lock-errors'
-
-export {
-  RemoteInstallLockBusyError,
-  RemoteInstallLockGcClaimBusyError
-} from './remote-install-lock-errors'
 
 const INSTALL_LOCK_POLL_MS = 1_000
 // Fresh locks may become stale during our wait; infrequent rechecks permit recovery without an exec per poll.
@@ -43,6 +37,16 @@ const INSTALL_LOCK_HOLDER_PROBE_MS = 5_000
 export const INSTALL_LOCK_STALE_MS = 20 * 60_000
 export const INSTALL_LOCK_STALE_SECONDS = INSTALL_LOCK_STALE_MS / 1000
 const DEFAULT_REMOTE_HOST = getRemoteHostPlatform('linux-x64')
+
+export class RemoteInstallLockBusyError extends Error {
+  constructor(lockDir: string, timeoutMs: number) {
+    super(
+      `Could not acquire the install lock at ${lockDir} after ${Math.round(timeoutMs / 1000)}s; ` +
+        'another install is still in progress.'
+    )
+    this.name = 'RemoteInstallLockBusyError'
+  }
+}
 
 async function unlessUnconfirmed<T>(work: Promise<T>, fallback: T): Promise<T> {
   try {
@@ -124,13 +128,10 @@ export async function acquireInstallLock(
       ? isRelayGcClaimed(conn, remoteRelayDir, host, options?.signal)
       : Promise.resolve(false)
   // GC can claim between our probe and lock acquisition; recheck under the lock so one side backs off.
-  // The last pass lost its lock to a cleanup claim, so a deadline now must not read as reusable.
-  let lostToGcClaim = false
   const keptAfterGcRecheck = async (): Promise<boolean> => {
     if (!(await unlessUnconfirmed(isClaimed(), true)) && !options?.signal?.aborted) {
       return true
     }
-    lostToGcClaim = true
     const release = options?.owner
       ? removeOwnedInstallLockCommand(host, lockDir, options.owner)
       : removeRemoteTreeCommand(host, lockDir)
@@ -183,15 +184,8 @@ export async function acquireInstallLock(
   while (true) {
     // Recover crashed GC claims rather than polling them forever.
     if (relayGcClaim) {
-      // Not bounded by this attempt's deadline: a held claim marks this slot being deleted, so
-      // even a zero-wait caller must not reuse it meanwhile. The claim wait has its own bound.
-      await waitForRelayGcClaimRelease(conn, remoteRelayDir, host, options?.signal, {
-        busyError: () => installLockBusyError(lockDir, Date.now() - start, true),
-        // A held claim can stall a once-instant reuse for minutes: report it like a busy lock.
-        onClaimed: (givesUpInMs) => options?.onWait?.({ takeoverInMs: null, givesUpInMs })
-      })
+      await waitForRelayGcClaimRelease(conn, remoteRelayDir, host, options?.signal)
     }
-    lostToGcClaim = false
     options?.signal?.throwIfAborted()
     await execHostCommand(conn, host, acquireInstallLockParentCommand(host, remoteRelayDir), {
       signal: options?.signal
@@ -281,7 +275,7 @@ export async function acquireInstallLock(
       if (!sawHolder && lastCommandError !== undefined) {
         throw lastCommandError
       }
-      throw installLockBusyError(lockDir, deadline - start, lostToGcClaim)
+      throw new RemoteInstallLockBusyError(lockDir, deadline - start)
     }
     await waitForInstallLockPoll(options?.signal)
   }

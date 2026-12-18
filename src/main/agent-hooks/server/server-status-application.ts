@@ -58,10 +58,9 @@ export abstract class AgentHookServerStatusApplication extends AgentHookServerSt
   protected refreshTerminalStatusEvidence(
     previous: EnrichedAgentHookEventPayload,
     mutationBefore?: EnrichedAgentHookEventPayload,
-    /** restatesHookRow: a program lease renews and republishes only a hook row's evidence clock; receivedAt stays the last hook's time for precedence. */
-    options: { emitEnrichedStatus?: boolean; newRun?: boolean; restatesHookRow?: boolean } = {}
+    emitEnrichedStatus = false,
+    newRun = false
   ): void {
-    const { emitEnrichedStatus = false, newRun = false, restatesHookRow = false } = options
     if (!this.canWriteLegacyStatusRow(previous)) {
       return
     }
@@ -84,16 +83,14 @@ export abstract class AgentHookServerStatusApplication extends AgentHookServerSt
     const refreshed = deriveCliWriterTopology(
       {
         ...payload,
-        receivedAt: restatesHookRow ? previous.receivedAt : now,
+        receivedAt: now,
         evidenceObservedAt: now,
         stateStartedAt,
-        observation: restatesHookRow
-          ? this.stampObservation({ ...payload, isReplay: true }, 'hook', now)
-          : this.stampObservation(
-              payload,
-              previous.observation?.origin === 'launch' && !newRun ? 'launch' : 'osc',
-              now
-            )
+        observation: this.stampObservation(
+          payload,
+          previous.observation?.origin === 'launch' && !newRun ? 'launch' : 'osc',
+          now
+        )
       },
       mutationBefore ?? previous,
       this.cliWriterExecutionMatches,
@@ -116,12 +113,12 @@ export abstract class AgentHookServerStatusApplication extends AgentHookServerSt
     this.emitStatusFreshnessObservation({
       paneKey: refreshed.paneKey,
       state: refreshed.payload.state,
-      receivedAt: now,
+      receivedAt: refreshed.receivedAt,
       observedInCurrentRuntime: true,
       ...(refreshed.worktreeId ? { worktreeId: refreshed.worktreeId } : {}),
       ...(refreshed.terminalHandle ? { terminalHandle: refreshed.terminalHandle } : {})
     })
-    if (emitEnrichedStatus || restatesHookRow) {
+    if (emitEnrichedStatus) {
       this.emitEnrichedStatus(refreshed)
     }
   }

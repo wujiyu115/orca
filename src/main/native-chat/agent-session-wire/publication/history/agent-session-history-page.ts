@@ -26,7 +26,6 @@ type HistoryReadOptions = {
   scope?: AgentSessionHistoryScope
   reader?: HistoryReader
   rowReplay?: boolean
-  snapshotCatchUp?: boolean
   acceptedUnopened?: true
 }
 
@@ -45,7 +44,6 @@ export async function readAgentSessionHistoryFrame(
     scope = 'every-agent',
     reader = CLIENT_HISTORY_READER,
     rowReplay = false,
-    snapshotCatchUp = false,
     acceptedUnopened
   }: HistoryReadOptions,
   work?: JournalDomainHistoryWork,
@@ -57,7 +55,6 @@ export async function readAgentSessionHistoryFrame(
         ...request,
         scope,
         rowReplay,
-        ...(snapshotCatchUp ? { snapshotCatchUp } : {}),
         ...(acceptedUnopened ? { acceptedUnopened } : {}),
         reader: {
           form: reader.wireForm ?? 'client',
@@ -78,7 +75,7 @@ export async function readAgentSessionHistoryFrame(
           journal,
           frame.result.page,
           reader,
-          frame.result.ok && frame.result.page.direction === 'after'
+          request.direction === 'after' && frame.result.ok
         )
       }
     }
@@ -90,20 +87,13 @@ export async function readAgentSessionHistoryFrame(
 export function createAgentSessionCatchUpReader(
   journal: SqlAgentSessionJournal,
   reader: HistoryReader = CLIENT_HISTORY_READER,
-  scope: AgentSessionHistoryScope = 'every-agent',
-  snapshotCatchUp = false
+  scope: AgentSessionHistoryScope = 'every-agent'
 ): (
   request: AgentSessionHistoryRequest,
   work?: JournalDomainHistoryWork
 ) => Promise<AgentSessionHistoryFrame<AgentSessionHistoryResult>> {
   return (request, work) =>
-    readAgentSessionHistoryFrame(
-      journal,
-      request,
-      { scope, reader, rowReplay: true, snapshotCatchUp },
-      work,
-      true
-    )
+    readAgentSessionHistoryFrame(journal, request, { scope, reader, rowReplay: true }, work, true)
 }
 
 export async function readAgentSessionHydrationPage(

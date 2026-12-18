@@ -50,7 +50,6 @@ import {
 import { parseBotToolPaste } from '../../../../shared/bot-tool-paste'
 import { readBotToolDetails, resolveBotToolInput } from '../../../bots/bot-tool-details'
 import { claudeConfigDirEnvPatch } from '../../../claude/structured/launch/claude-config-dir-pin'
-import { lazyAgentAccountLaunchContext } from '../../agent-session/launch/structured-agent-account-launch-env'
 import { structuredAgentHostLaunchSources } from '../../agent-session/launch/structured-agent-launch-support'
 import { structuredAgentRuntimeMetadata } from '../../agent-session/installation/structured-agent-runtime-metadata'
 import type { OrcaRuntimeService } from '../../orca-runtime'
@@ -79,14 +78,14 @@ export async function botToolsHome(rt: OrcaRuntimeService, bot: Bot, agent = bot
   })
 }
 
-/** A tools folder with the CLI and account a new Claude Code or Codex chat runs; else its env. */
+/** A tools folder with the agent CLI and account a new chat runs for Claude Code and Codex. */
 export async function toolsHomeFor(
   runtime: OrcaRuntimeService,
   agent: BotAgent,
   folder: BotToolsFolder
 ): Promise<BotToolsHome> {
   if (agent !== 'claude' && agent !== 'codex') {
-    return { ...folder, agent, resolveLaunch: lazyAgentAccountLaunchContext(agent, runtime) }
+    return { ...folder, agent }
   }
   const release = new AbortController()
   try {

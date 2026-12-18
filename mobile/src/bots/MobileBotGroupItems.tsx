@@ -362,14 +362,12 @@ export function MobileBotGroupItems({
           openBotItemFile({
             path,
             router,
-            client,
             hostId,
             executionHost,
             worktreeId: botHomeWorktreeId(itemBot),
             t,
             toast: showToast,
-            onRequestClose: onClose,
-            current: () => showing.current.visible && showing.current.item === itemUid
+            onRequestClose: onClose
           })
         }
         onCommentBoxHeight={setBoxHeight}

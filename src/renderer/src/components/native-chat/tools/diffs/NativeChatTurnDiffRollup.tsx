@@ -5,7 +5,7 @@ import { NATIVE_CHAT_TURN_DIFF_SETTING_SECTION_ID } from '../../../settings/chat
 import { DiffLineCounts } from '../../../right-sidebar/source-control/listing/diff-line-counts'
 import { NativeChatDiffCard } from './NativeChatDiffCard'
 import { warmNativeChatDiffCard } from './native-chat-diff-card-body-preload'
-import { NativeChatFileCard } from '../../files/NativeChatFileCard'
+import { NativeChatFileCard, nativeChatFileType } from '../../files/NativeChatFileCard'
 import { useNativeChatChangedFileOpen } from '../../files/use-native-chat-changed-file-open'
 import { useNativeChatFileOpen } from '../../links/actions/native-chat-link-click-context'
 import { getRelativePathInsideRoot } from '@/lib/path'
@@ -16,9 +16,9 @@ import {
 } from '../../messages/disclosure/NativeChatCardHideButton'
 import { useNativeChatDisclosure } from '../../messages/disclosure/native-chat-disclosure-store'
 import { nativeChatEditFileBaseName } from '../../../../../../shared/native-chat/tools/native-chat-edit-model'
-import { NATIVE_CHAT_TURN_DIFF_SHOWN_FILES } from '../../viewport/virtualization/native-chat-row-height-estimate'
 import {
   nativeChatTurnDiffEditFile,
+  NATIVE_CHAT_TURN_DIFF_FILE_LIMIT,
   type NativeChatTurnDiff,
   type NativeChatTurnDiffFile
 } from '../../../../../../shared/native-chat/tools/native-chat-turn-diffs'
@@ -26,7 +26,7 @@ import { visibleWithOverflow } from '../../../../../../shared/list-overflow'
 
 function TurnDiffFilePatches({ file }: { file: NativeChatTurnDiffFile }): React.JSX.Element {
   return (
-    <div className="pl-1.5">
+    <div className="pl-2">
       {file.edits.map((edit) => {
         const patch = nativeChatTurnDiffEditFile(edit)
         return patch ? (
@@ -42,13 +42,7 @@ function TurnDiffFilePatches({ file }: { file: NativeChatTurnDiffFile }): React.
   )
 }
 
-function TurnDiffFileRow({
-  file,
-  hideButton
-}: {
-  file: NativeChatTurnDiffFile
-  hideButton?: React.ReactNode
-}): React.JSX.Element {
+function TurnDiffFileRow({ file }: { file: NativeChatTurnDiffFile }): React.JSX.Element {
   const t = useTranslate()
   const name = nativeChatEditFileBaseName(file.path)
   const disclosureKey = `turn-diff:${file.edits[0]?.target.messageId}:${file.path}`
@@ -68,15 +62,17 @@ function TurnDiffFileRow({
           detail={shownPath.slice(0, -name.length)}
           meta={
             <>
-              {file.deleted ? (
-                <span>{t('components.native-chat.turnDiff.deleted', 'Deleted')}</span>
-              ) : null}
               <DiffLineCounts added={file.added} removed={file.removed} />
+              <span>
+                {'· '}
+                {file.deleted
+                  ? t('components.native-chat.turnDiff.deleted', 'Deleted')
+                  : nativeChatFileType(file.path)}
+              </span>
             </>
           }
           action={openAction}
         />
-        {hideButton}
         <Button
           variant="ghost"
           size="icon-xs"
@@ -112,48 +108,37 @@ export function NativeChatTurnDiffRollup({
   )
   const { visible: files, hiddenCount: remaining } = visibleWithOverflow(
     diff.files,
-    showAll ? diff.files.length : NATIVE_CHAT_TURN_DIFF_SHOWN_FILES
+    showAll ? diff.files.length : NATIVE_CHAT_TURN_DIFF_FILE_LIMIT
   )
-  const hideButton = (
-    <NativeChatCardHideButton
-      updates={{ nativeChatTurnDiffSummary: false }}
-      settingSectionId={NATIVE_CHAT_TURN_DIFF_SETTING_SECTION_ID}
-      hiddenMessage={t(
-        'components.native-chat.turnDiff.hidden',
-        "Orca won't show turn diffs anymore"
-      )}
-    />
-  )
-  // One whole file is its own summary: the row alone, one line tall, carries the Hide button.
-  const single = diff.files.length === 1 && !diff.truncated
   return (
     <div
-      className={`${NATIVE_CHAT_HIDEABLE_CARD_CLASS} rounded-lg border border-chat-code-border text-xs text-chat-foreground-faint ${single ? 'p-1' : 'p-2'}`}
+      className={`${NATIVE_CHAT_HIDEABLE_CARD_CLASS} rounded-lg border border-chat-code-border p-2 text-xs text-chat-foreground-faint`}
     >
-      {single ? null : (
-        <div className="flex min-w-0 items-center gap-1.5 px-1.5 pb-1">
-          <span className="flex min-w-0 items-baseline gap-1.5 overflow-x-clip">
-            <span className="min-w-0 truncate">
-              {t('components.native-chat.turnDiff.changedFiles', '{{count}} changed files', {
-                count: diff.files.length,
-                defaultValue_one: '{{count}} changed file'
-              })}
-            </span>
-            <DiffLineCounts added={diff.added} removed={diff.removed} />
-            {diff.truncated ? (
-              <span>{t('components.native-chat.turnDiff.partial', 'Partial diff')}</span>
-            ) : null}
+      <div className="flex min-w-0 items-center gap-1.5 px-1 pb-1">
+        <span className="flex min-w-0 items-baseline gap-1.5 overflow-x-clip">
+          <span className="min-w-0 truncate">
+            {t('components.native-chat.turnDiff.changedFiles', '{{count}} changed files', {
+              count: diff.files.length,
+              defaultValue_one: '{{count}} changed file'
+            })}
           </span>
-          {hideButton}
-        </div>
-      )}
+          <DiffLineCounts added={diff.added} removed={diff.removed} />
+          {diff.truncated ? (
+            <span>{t('components.native-chat.turnDiff.partial', 'Partial diff')}</span>
+          ) : null}
+        </span>
+        <NativeChatCardHideButton
+          updates={{ nativeChatTurnDiffSummary: false }}
+          settingSectionId={NATIVE_CHAT_TURN_DIFF_SETTING_SECTION_ID}
+          hiddenMessage={t(
+            'components.native-chat.turnDiff.hidden',
+            "Orca won't show turn diffs anymore"
+          )}
+        />
+      </div>
       <div className="space-y-0.5">
         {files.map((file) => (
-          <TurnDiffFileRow
-            key={file.path}
-            file={file}
-            hideButton={single ? hideButton : undefined}
-          />
+          <TurnDiffFileRow key={file.path} file={file} />
         ))}
         {remaining > 0 ? (
           <Button variant="ghost" size="xs" onClick={() => setShowAll(true)}>

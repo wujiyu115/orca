@@ -1,8 +1,4 @@
-import {
-  codexThreadStoppedRunning,
-  readCodexThreadId,
-  readCodexTurnId
-} from '../../app-server/codex-structured-thread-facts'
+import { readCodexThreadId, readCodexTurnId } from '../../app-server/codex-structured-thread-facts'
 import type { StructuredAgentSessionAdapter } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import { AGENT_SESSION_HISTORY_MAX_LIMIT } from '../../../../shared/agent-session/agent-session-wire'
 import { isCodexAppServerRequestError } from '../../app-server/codex-app-server-request-error'
@@ -102,10 +98,8 @@ async function preflightCodexRewind(
     session.historyMode = 'legacy'
     return { ok: false, reason: 'history-not-paginated' }
   }
-  // systemError can outlive a failed turn; activeTurnIds still guards any live turn.
-  record(thread.status)
   if (
-    !codexThreadStoppedRunning(thread) ||
+    record(thread.status).type !== 'idle' ||
     session.activeTurnIds?.size ||
     session.dispatchPending
   ) {

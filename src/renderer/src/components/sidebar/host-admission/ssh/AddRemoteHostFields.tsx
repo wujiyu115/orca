@@ -25,7 +25,6 @@ export function SshHostFields({
   configIdentityAlias = null,
   onFormChange,
   onSubmit,
-  onOpenRoutingSettings,
   offerProxyConnectionReuse = false
 }: {
   error: SshFieldError | null
@@ -37,7 +36,6 @@ export function SshHostFields({
   configIdentityAlias?: string | null
   onFormChange: (updater: (prev: EditingTarget) => EditingTarget) => void
   onSubmit: () => void
-  onOpenRoutingSettings?: () => void
   offerProxyConnectionReuse?: boolean
 }) {
   const t = useTranslate()
@@ -153,7 +151,6 @@ export function SshHostFields({
         form={form}
         disabled={disabled}
         onFormChange={onFormChange}
-        onOpenRoutingSettings={onOpenRoutingSettings}
         offerProxyConnectionReuse={offerProxyConnectionReuse}
       />
     </form>

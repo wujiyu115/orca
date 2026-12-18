@@ -1,7 +1,6 @@
 import { RailPageScroll } from '@/components/rail-page/RailPage'
 import { toast } from 'sonner'
-import { activateAndRevealWorktreeWithOutcome } from '@/lib/workspace/activation/worktree-activation'
-import { workspaceNavigationRequested } from '@/lib/workspace/activation/worktree-activation-outcome'
+import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
 import type { TaskPageComposerActionsModel } from '../use-task-page-composer-actions'
 import { LoaderCircle } from 'lucide-react'
 import { JiraIcon } from '@/components/icons/JiraIcon'
@@ -231,11 +230,12 @@ export function TaskPageJiraContent({
             <TaskPageJiraIssueList
               getIssueWorkspaces={getJiraIssueWorkspaces}
               onOpenWorkspace={(workspace) => {
-                const result = activateAndRevealWorktreeWithOutcome(workspace.id, {
-                  navigationIntent: 'user-open',
-                  ...(workspace.hostId ? { executionHostId: workspace.hostId } : {})
-                })
-                if (!workspaceNavigationRequested(result)) {
+                if (
+                  activateAndRevealWorktree(workspace.id, {
+                    navigationIntent: 'user-open',
+                    ...(workspace.hostId ? { executionHostId: workspace.hostId } : {})
+                  }) === false
+                ) {
                   toast.error(
                     t(
                       'jira.workspace.openFailed',

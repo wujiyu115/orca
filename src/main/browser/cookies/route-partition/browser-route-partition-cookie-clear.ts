@@ -1,4 +1,3 @@
-import { whenBrowserRoutePartitionsReady } from '../../routing/partitions/browser-route-partition-retirement-gate'
 import { session } from 'electron'
 import { restoreBrowserRoutePartitionSessionCookies } from '../session-restore/browser-session-cookie-route-restore'
 import { routeSnapshotPath } from '../session-restore/browser-session-cookie-snapshot-file'
@@ -28,7 +27,6 @@ export async function clearSshRouteProfileCookies(
   targetId: string,
   profileId: string
 ): Promise<boolean> {
-  await whenBrowserRoutePartitionsReady()
   if (!browserSessionRegistry.getProfile(profileId)) {
     return false
   }

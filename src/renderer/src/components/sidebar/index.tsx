@@ -19,7 +19,7 @@ import {
 import { setSidebarLiveWidth } from './chrome/sidebar-live-width'
 import { LazySetupScriptPromptCard } from './setup-script-prompts/LazySetupScriptPromptCard'
 import { SidebarUpdatePillGate } from './updates/SidebarUpdatePillGate'
-import { WorktreeListGate } from './worktree-list/listing/WorktreeListGate'
+import WorktreeList from './worktree-list/listing/WorktreeList'
 import WslMovedProjectsSection from '../wsl-move/WslMovedProjectsSection'
 import HiddenProjectsSection from './hidden-projects/HiddenProjectsSection'
 import SidebarToolbar from './chrome/SidebarToolbar'
@@ -283,7 +283,7 @@ function Sidebar({
             </>
           )}
           <SidebarProjectsListSlot botsShown={botsShown} collapsed={projectsCollapsed}>
-            <WorktreeListGate
+            <WorktreeList
               visible={sidebarOpen && !projectsCollapsed}
               scrollOffsetRef={worktreeScrollOffsetRef}
               scrollAnchorRef={worktreeScrollAnchorRef}

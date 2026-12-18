@@ -7,7 +7,6 @@ import { isLocalExecutionHost } from '../../../shared/execution-host/execution-h
 import { browserRouteSessionRegistry } from '../routing/sessions/browser-route-session-runtime'
 import { localSshBrowserPartitionForSession } from '../routing/local-host-partitions/local-ssh-browser-partitions'
 import { setBrowserSessionClassifier } from '../../host/electron-app-environment'
-import { startBrowserRoutePartitionCleanup } from '../routing/partitions/browser-route-partition-retirement-gate'
 import { configureBrowserRoutePartitionBindingsForOrcaProfile } from '../routing/partitions/browser-route-partition-binding-runtime'
 import { configureBrowserSitePermissionStore } from '../site-settings/permissions/browser-site-permission-store'
 import { configureBrowserSiteDisplayStore } from '../site-settings/display/browser-site-display-store'
@@ -24,32 +23,29 @@ import { listenForBrowserGuestPageVisibility } from '../guest-lifecycle/visibili
 import { ensureLocalBrowserWebRtcGuard } from '../network/egress/local-browser-webrtc-policy'
 import { setLoadedBrowserSessionRegistry } from '../loaded-browser-singletons'
 
-let listenersInstalled = false
 let initialized = false
 let profilesRead = false
 
 export async function initializeBrowserSessionsForApp(
   activeProfile?: BrowserSessionRegistryProfileOptions & {
     listLocalSshTargetIds?: () => string[]
-    routeMaintenance: boolean
   }
 ): Promise<void> {
   if (initialized) {
     return
   }
-  if (!listenersInstalled) {
-    listenForBrowserPasskeyRequests({
-      resolveRendererContext: (guestId) => browserManager.getRendererContextForGuest(guestId),
-      onCancelPage: cancelBrowserWebAuthnAccountRequests
-    })
-    listenForBrowserGuestPageVisibility()
-    listenForBrowserSystemDialogs()
-    listenersInstalled = true
-  }
+  listenForBrowserPasskeyRequests({
+    resolveRendererContext: (guestId) => browserManager.getRendererContextForGuest(guestId),
+    onCancelPage: cancelBrowserWebAuthnAccountRequests
+  })
+  listenForBrowserSystemDialogs()
+  listenForBrowserGuestPageVisibility()
   ensureLocalBrowserWebRtcGuard()
 
+  const configuredMeta = activeProfile
+    ? browserSessionRegistry.configureForOrcaProfile(activeProfile)
+    : undefined
   if (activeProfile) {
-    browserSessionRegistry.configureForOrcaProfile(activeProfile)
     configureBrowserSitePermissionStore(activeProfile.profileDirectory)
     configureBrowserSiteDisplayStore(activeProfile.profileDirectory)
     configureBrowserExtensionProfileDataDirectory(activeProfile.profileDirectory)
@@ -63,16 +59,18 @@ export async function initializeBrowserSessionsForApp(
     configurePairedRuntimeBrowserClientHostsForOrcaProfile({
       orcaProfileId: activeProfile.orcaProfileId
     })
-    if (activeProfile.routeMaintenance) {
-      startBrowserRoutePartitionCleanup(async () => {
-        const { collectOrphanedBrowserRoutePartitionStorage } =
-          await import('../routing/partitions/browser-route-partition-storage-runtime')
-        await collectOrphanedBrowserRoutePartitionStorage(activeProfile.listLocalSshTargetIds)
+    void import('../routing/partitions/browser-route-partition-storage-runtime')
+      .then(({ collectOrphanedBrowserRoutePartitionStorage }) =>
+        collectOrphanedBrowserRoutePartitionStorage(activeProfile.listLocalSshTargetIds)
+      )
+      .catch((error) => {
+        console.warn('[browser-route-partition] orphan collection failed:', error)
       })
-    }
   }
 
-  profilesRead = await browserSessionRegistry.initializeBrowserSessionsFromPersistedState()
+  // Replay cookies before Chromium opens the live DB via session.fromPartition.
+  await browserSessionRegistry.applyPendingCookieImport(configuredMeta)
+  profilesRead = browserSessionRegistry.initializeBrowserSessionsFromPersistedState()
   setBrowserSessionClassifier(
     (candidate) =>
       browserSessionRegistry.profileIdForSession(candidate) !== null ||

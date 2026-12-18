@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { BookOpen, CircleUserRound, Files, Info, Smartphone } from 'lucide-react'
+import { BookOpen, Check, CircleUserRound, Files, Info, Smartphone } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useOrcaProfileAuthStatusRefresh } from '@/components/orca-profiles/use-orca-profile-auth-status-refresh'
@@ -70,13 +71,15 @@ function AccountBenefit({
   )
 }
 
-/** An Orca account's row: who it is, its status line, then the row's actions. */
+/** An Orca account's row: who it is, Connected, its status line, then the row's actions. */
 export function OrcaAccountHeader({
   name,
+  connected,
   line,
   children
 }: {
   name: string | undefined
+  connected: boolean
   line: string
   children: React.ReactNode
 }): React.JSX.Element {
@@ -87,9 +90,17 @@ export function OrcaAccountHeader({
         <CircleUserRound className="size-5" />
       </div>
       <div className="min-w-0 grow basis-48 space-y-1">
-        <p className="text-sm font-medium">
-          {name?.trim() || t('auto.components.settings.orcaAccount.account', 'Orca account')}
-        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-sm font-medium">
+            {name?.trim() || t('auto.components.settings.orcaAccount.account', 'Orca account')}
+          </p>
+          {connected ? (
+            <Badge variant="outline" className="text-[11px] text-muted-foreground">
+              <Check />
+              {t('auto.components.settings.orcaAccount.connected', 'Connected')}
+            </Badge>
+          ) : null}
+        </div>
         <p className="text-xs text-muted-foreground wrap-anywhere">{line}</p>
       </div>
       {children}
@@ -138,6 +149,7 @@ export function OrcaAccountSettingsPane(): React.JSX.Element {
       <div className="space-y-6">
         <OrcaAccountHeader
           name={authStatus?.cloud?.displayName}
+          connected={connected}
           line={accountStatusCopy(authStatus?.state, authStatus?.cloud?.email, t)}
         >
           {connected ? (

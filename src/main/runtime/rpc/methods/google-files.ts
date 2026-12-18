@@ -83,7 +83,7 @@ export const GOOGLE_FILES_METHODS = [
     share: 'not-shared',
     params: DriveUploadParams,
     handler: async (params, context) =>
-      uploadDrive(await googleApiForCaller(params, context, [], context.signal), {
+      uploadDrive(await googleApiForCaller(params, context), {
         ...params,
         askedBy: await googleWriteAskedBy(params, context)
       })
@@ -94,7 +94,7 @@ export const GOOGLE_FILES_METHODS = [
     share: 'not-shared',
     params: DriveMkdirParams,
     handler: async (params, context) =>
-      makeFolder(await googleApiForCaller(params, context, [], context.signal), {
+      makeFolder(await googleApiForCaller(params, context), {
         ...params,
         askedBy: await googleWriteAskedBy(params, context)
       })
@@ -104,8 +104,7 @@ export const GOOGLE_FILES_METHODS = [
     permission: 'workspace',
     share: 'not-shared',
     params: DriveMoveParams,
-    handler: async (params, context) =>
-      moveDrive(await googleApiForCaller(params, context, [], context.signal), params)
+    handler: async (params, context) => moveDrive(await googleApiForCaller(params, context), params)
   }),
   defineMethod({
     name: 'google.drive.share',
@@ -131,7 +130,7 @@ export const GOOGLE_FILES_METHODS = [
     share: 'not-shared',
     params: DocsCreateParams,
     handler: async (params, context) =>
-      createDoc(await googleApiForCaller(params, context, [], context.signal), {
+      createDoc(await googleApiForCaller(params, context), {
         ...params,
         askedBy: await googleWriteAskedBy(params, context)
       })

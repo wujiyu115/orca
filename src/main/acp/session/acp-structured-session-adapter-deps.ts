@@ -82,6 +82,4 @@ export type AcpStructuredSessionAdapterDeps = {
   stopGraceMs?: number
   optionWriteTimeoutMs?: number
   isWindowsProcessStartTimeAvailable?: () => boolean
-  /** Host background compaction gate; retires idle OpenCode 2.3.1+ children on toggle. */
-  backgroundCompaction?: () => boolean
 }

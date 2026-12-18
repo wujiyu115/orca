@@ -10,11 +10,10 @@ import {
   isNewPlugin,
   THEME_KINDS,
   sortCatalogEntries,
-  type PluginCatalogSort,
-  type PluginHighlightView
+  type PluginCatalogSort
 } from './plugin-catalog-highlights'
 
-export const PAGE_SIZE = 30
+const PAGE_SIZE = 30
 
 /** The nearest ancestor that scrolls vertically, or null when the page itself scrolls. */
 export function scrollingAncestor(element: HTMLElement): HTMLElement | null {
@@ -35,8 +34,6 @@ function scrollToTopOfScroller(element: HTMLElement): void {
   const toolbarHeight = Number.parseFloat(scroller.style.scrollPaddingTop) || 0
   scroller.scrollTo({ top: scroller.scrollTop + offset - toolbarHeight - 8, behavior: 'smooth' })
 }
-
-type LoadedRows = { listKey: string; shown: number }
 
 /** All plugins' rows, order, title and the storefront's "See all" jumps into it. */
 export function usePluginBrowseList({
@@ -62,38 +59,46 @@ export function usePluginBrowseList({
   sort: PluginCatalogSort
   setSort: (sort: PluginCatalogSort) => void
   title: string
-  listKey: string
-  recallLoaded: () => LoadedRows
-  rememberLoaded: (loaded: LoadedRows) => void
+  shown: number
+  more: () => void
   ref: React.RefObject<HTMLDivElement | null>
-  highlight: PluginHighlightView['highlight'] | null
-  seeAll: (highlight: PluginHighlightView) => void
+  seeAll: (sort: PluginCatalogSort) => void
   seeThemes: () => void
+  /** Only plugins listed this week, as New this week's See all shows them. */
+  onlyNew: boolean
+  seeNew: () => void
   showEverything: () => void
 } {
   const [sort, setSort] = useState<PluginCatalogSort>('popular')
-  // Why keyed: changing tab, search or chips is leaving a See all view, so it ends on its own.
+  // Why keyed: changing tab, search or chips is leaving the New view, so it ends on its own.
   const viewKey = JSON.stringify([
     filter,
     query,
     [...listFilter.categories],
     [...listFilter.sourceIds]
   ])
-  const [view, setView] = useState<(PluginHighlightView & { key: string }) | null>(null)
-  if (view !== null && view.key !== viewKey) {
-    setView(null)
+  const [newViewKey, setNewViewKey] = useState<string | null>(null)
+  if (newViewKey !== null && newViewKey !== viewKey) {
+    setNewViewKey(null)
   }
-  const highlight = view?.highlight ?? null
+  const onlyNew = newViewKey === viewKey
   // Remember loaded pages across detail navigation so Back can focus the original row.
-  const listKey = JSON.stringify([viewKey, sort, highlight])
-  const loadedRef = useRef<LoadedRows>({ listKey, shown: PAGE_SIZE })
-  // Why here: Installed unmounts the list, and coming back from it starts paging over.
-  useEffect(() => {
-    loadedRef.current = { listKey, shown: PAGE_SIZE }
-  }, [listKey])
-  const rememberLoaded = useCallback((loaded: LoadedRows) => {
-    loadedRef.current = loaded
-  }, [])
+  const listKey = JSON.stringify([
+    filter,
+    query,
+    [...listFilter.categories],
+    [...listFilter.sourceIds],
+    sort,
+    onlyNew
+  ])
+  const [page, setPage] = useState({ listKey, shown: PAGE_SIZE })
+  if (page.listKey !== listKey) {
+    setPage({ listKey, shown: PAGE_SIZE })
+  }
+  const more = useCallback(
+    () => setPage({ listKey, shown: page.shown + PAGE_SIZE }),
+    [listKey, page.shown]
+  )
   const ref = useRef<HTMLDivElement | null>(null)
   const [scrollRequest, setScrollRequest] = useState(0)
   const intlLocale = useIntlLocale()
@@ -109,19 +114,13 @@ export function usePluginBrowseList({
     listings.map((listing, index) => [`${listing.marketplaceSourceId}:${listing.pluginKey}`, index])
   )
   const rows = sortCatalogEntries(
-    highlight === 'new'
-      ? candidates.filter((entry) => isNewPlugin(entry, now))
-      : view?.highlight === 'popular'
-        ? candidates.filter((entry) => view.popularKeys.has(entry.pluginKey))
-        : candidates,
+    onlyNew ? candidates.filter((entry) => isNewPlugin(entry, now)) : candidates,
     sort,
     {
       installCounts,
       catalogRank: (entry) =>
-        highlight === 'popular' && sort === 'popular'
-          ? 0
-          : (catalogOrder.get(`${entry.listing?.marketplaceSourceId}:${entry.pluginKey}`) ??
-            Number.MAX_SAFE_INTEGER),
+        catalogOrder.get(`${entry.listing?.marketplaceSourceId}:${entry.pluginKey}`) ??
+        Number.MAX_SAFE_INTEGER,
       now,
       locale: intlLocale
     }
@@ -131,31 +130,33 @@ export function usePluginBrowseList({
     .join(' · ')
   const title = query
     ? t('auto.components.settings.PluginManager.results', 'Results')
-    : highlight === 'new'
+    : onlyNew
       ? t('auto.components.plugins.PluginCatalogHighlights.newThisWeek', 'New this week')
-      : highlight === 'popular'
-        ? t('auto.components.plugins.PluginCatalogHighlights.popular', 'Popular')
-        : categoryTitle || t('auto.components.settings.PluginManager.allPlugins', 'All plugins')
+      : categoryTitle || t('auto.components.settings.PluginManager.allPlugins', 'All plugins')
   return {
     rows,
     sort,
     setSort,
     title,
-    listKey,
-    recallLoaded: () => loadedRef.current,
-    rememberLoaded,
+    shown: page.shown,
+    more,
     ref,
-    highlight,
-    showEverything: () => {
-      setView(null)
-    },
-    seeAll: (nextHighlight) => {
-      setView({ key: viewKey, ...nextHighlight })
+    onlyNew,
+    seeNew: () => {
+      setNewViewKey(viewKey)
       setSort('popular')
       setScrollRequest((count) => count + 1)
     },
+    showEverything: () => {
+      setNewViewKey(null)
+    },
+    seeAll: (nextSort) => {
+      setNewViewKey(null)
+      setSort(nextSort)
+      setScrollRequest((count) => count + 1)
+    },
     seeThemes: () => {
-      setView(null)
+      setNewViewKey(null)
       setSort('popular')
       const categories = new Set(
         [...THEME_KINDS].filter((kind) =>

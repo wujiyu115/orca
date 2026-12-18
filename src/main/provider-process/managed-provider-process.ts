@@ -37,11 +37,7 @@ import {
 
 export { STDERR_TAIL_MAX_CHARS }
 
-export type ProviderRelayStopReason =
-  | ProviderRelayFailure
-  | 'idle-stopped'
-  | 'cap-stopped'
-  | 'closed'
+export type ProviderRelayStopReason = ProviderRelayFailure | 'idle-stopped' | 'cap-stopped'
 
 export type ProviderProcessExit = {
   code: number | null

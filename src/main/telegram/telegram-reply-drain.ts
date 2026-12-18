@@ -56,23 +56,6 @@ export class TelegramAnswerProgress {
   }
 }
 
-function parseTelegramDeliveryMessageId(
-  deliveryId: string,
-  target: TelegramConversationTarget
-): number | undefined {
-  const parts = deliveryId.split(':')
-  if (
-    parts.length !== 4 ||
-    parts[0] !== 'tg' ||
-    parts[1] !== target.telegramBotId ||
-    Number(parts[2]) !== target.chatId
-  ) {
-    return undefined
-  }
-  const msgId = Number(parts[3])
-  return Number.isSafeInteger(msgId) && msgId > 0 ? msgId : undefined
-}
-
 function isPermanentSendFailure(err: unknown): boolean {
   return (
     err instanceof TelegramApiError &&
@@ -129,9 +112,7 @@ export async function handleTelegramTurnEndReply(input: {
       () => false
     )
     if (delivered) {
-      void clearAckForTurnEnd?.(target.telegramBotId, externalId, event.answerDeliveryId)?.catch(
-        () => undefined
-      )
+      await clearAckForTurnEnd?.(target.telegramBotId, externalId, event.answerDeliveryId)
     }
     return delivered
   }
@@ -198,9 +179,7 @@ async function drainAnswer(
     progress.slot ??= slot
     fresh.forEach((r) => progress.rows.add(r.deliveryId))
   }
-  const clearAcks = () => {
-    void p.clearAckReactions?.(group.map((r) => r.deliveryId))?.catch(() => undefined)
-  }
+  const clearAcks = () => p.clearAckReactions?.(group.map((r) => r.deliveryId))
   const ack = () =>
     p.journal.sent(group.map((r) => ({ account: r.account, deliveryId: r.deliveryId })))
   try {
@@ -213,10 +192,6 @@ async function drainAnswer(
           : progress.slot
             ? Math.max(1, Math.round((p.now() - progress.slot.startedAt) / 1000))
             : undefined
-      const replyToMessageId =
-        parseTelegramDeliveryMessageId(fill.answerDeliveryId, target) ??
-        parseTelegramDeliveryMessageId(first.deliveryId, target) ??
-        progress.slot?.meta.replyToMessageId
       await deliverTelegramAnswer({
         client: p.client,
         stateStore: p.stateStore,
@@ -224,7 +199,7 @@ async function drainAnswer(
         target,
         markdown: !fill.prose?.trim() && fill.outcome === 'no_answer' ? `_${sentence}_` : sentence,
         botName,
-        replyToMessageId,
+        replyToMessageId: progress.slot?.meta.replyToMessageId,
         durationSec,
         fromChunk: progress.chunksSent,
         onChunkSent: async () => {
@@ -252,8 +227,8 @@ async function drainAnswer(
         .then(() => p.stateStore.flush())
         .catch(() => undefined)
     }
+    await clearAcks()
     await ack()
-    clearAcks()
     return 'done'
   } catch (error) {
     console.warn('[telegram-bridge] reply delivery failed', error)
@@ -263,8 +238,8 @@ async function drainAnswer(
       return 'next'
     }
     if (isPermanentSendFailure(error)) {
+      await clearAcks()
       await ack().catch(() => p.onRetryAfter?.(15_000))
-      clearAcks()
       return 'next'
     }
     if (error instanceof TelegramApiError && error.kind === 'rate_limit') {

@@ -97,8 +97,6 @@ export type AgentPickerAgentRailProps = {
   variant?: AgentPickerRailVariant
   /** Returns why a rail agent is locked out, or null when selectable. */
   agentDisabledReason?: (entry: AgentPickerEntry) => string | null
-  /** Static placeholder tiles while the agent list loads; pass no entries alongside them. */
-  loadingAgents?: number
 }
 
 /**
@@ -229,8 +227,7 @@ function AgentPickerAgentList({
   matchingAgents,
   onLeaveUp,
   variant = 'launch',
-  agentDisabledReason,
-  loadingAgents = 0
+  agentDisabledReason
 }: AgentPickerAgentRailProps) {
   const t = useTranslate()
   const isSwitcher = variant === 'switcher'
@@ -332,15 +329,6 @@ function AgentPickerAgentList({
           </AgentDefaultContextMenu>
         )
       })}
-      {Array.from({ length: loadingAgents }, (_, index) => (
-        <div
-          key={index}
-          aria-hidden
-          className="mx-auto grid size-[30px] shrink-0 place-items-center"
-        >
-          <div className="palette-skeleton-static size-[18px] rounded-[5px]" />
-        </div>
-      ))}
     </div>
   )
 }

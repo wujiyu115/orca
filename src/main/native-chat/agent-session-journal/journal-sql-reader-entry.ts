@@ -16,14 +16,14 @@ import { journalDomainImportState } from './journal-domain-import-rows'
 import * as LegacySource from './database/journal-legacy-source'
 import { prepareEmptyConversion } from './journal-sql-reader-empty-conversion'
 import { compareJournalLegacyChat } from './database/journal-legacy-compare'
-import * as WorkerLedger from '../../worker-threads/worker-send-ledger'
+import { installWorkerSendLedger } from '../../worker-threads/worker-send-ledger'
 import { settleJournalLazyOutputs } from './journal-stored-output'
 import { measureJournalReaderReply } from './journal-sql-reader-reply-limit'
 import * as ReplyCredit from './journal-sql-reader-reply-credit'
 import { SlowSnapshotTimer } from './journal-read-snapshot-span'
 import { JournalSqlReaderWalGap } from './journal-sql-reader-wal-gap'
 
-WorkerLedger.installWorkerSendLedger('orca-journal-sql-reader')
+installWorkerSendLedger('orca-journal-sql-reader')
 
 if (
   !parentPort ||
@@ -310,5 +310,3 @@ function openOriginal(): Database.Database | undefined {
     ? LegacySource.openJournalLegacySource(workerData.originalFilename, { timeout: 5000 })
     : undefined)
 }
-
-WorkerLedger.signalHostedUtilityWorkerLoaded()

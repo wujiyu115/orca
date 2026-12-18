@@ -11,7 +11,6 @@ import {
 } from '../../../../../shared/skills/capabilities/skill-install-capability'
 import { bundledSkillNames } from '../../../../../shared/skills/bundled/bundled-skill-names'
 import type { BundledSkillTarget } from '@/lib/skills/runtime/bundled-skill-target'
-import { captureRuntimeTargetPairing } from '../../rpc/environment-revisions/runtime-target-pairing'
 import { callRuntimeRpc } from '../../rpc/calls/runtime-rpc-call'
 import {
   runtimeEnvironmentCapabilityProof,
@@ -63,7 +62,6 @@ export async function planBundledSkillsOnTarget(
     const plan = await window.api.skills.bundledPlan(localPlanRequest(target, request))
     return { kind: 'plan', plan }
   }
-  const pairing = captureRuntimeTargetPairing(target)
   if (
     !(await runtimeEnvironmentSupportsCapability(
       target.environmentId,
@@ -74,7 +72,7 @@ export async function planBundledSkillsOnTarget(
     return { kind: 'unsupported', reason: 'update-server' }
   }
   const plan = await callRuntimeRpc<BundledSkillPlan>(
-    pairing.target,
+    { kind: 'environment', environmentId: target.environmentId },
     'skills.planBundledOrca',
     request,
     { timeoutMs: BUNDLED_SKILL_PLAN_TIMEOUT_MS }
@@ -86,28 +84,25 @@ export async function planBundledSkillsOnTarget(
 export async function executeBundledSkillsOnTarget(
   target: BundledSkillTarget,
   planDigest: string,
-  request: BundledSkillPlanRequest,
-  beforeSend?: () => void
+  request: BundledSkillPlanRequest
 ): Promise<BundledSkillInstallResult> {
   if (target.kind === 'ssh') {
     throw new Error('skill-install-ssh-host-not-served')
   }
   if (target.kind !== 'environment') {
-    beforeSend?.()
     return window.api.skills.bundledExecute({
       planDigest,
       request: localPlanRequest(target, request)
     })
   }
-  const pairing = captureRuntimeTargetPairing(target)
   if (!(await supportsSelectedNames(target.environmentId, request.names))) {
     throw new Error('Update Orca on the server to install renamed Orca skills.')
   }
   return callRuntimeRpc<BundledSkillInstallResult>(
-    pairing.target,
+    { kind: 'environment', environmentId: target.environmentId },
     'skills.executeBundledOrca',
     { planDigest, request },
-    { timeoutMs: BUNDLED_SKILL_EXECUTE_TIMEOUT_MS, beforeSend }
+    { timeoutMs: BUNDLED_SKILL_EXECUTE_TIMEOUT_MS }
   )
 }
 

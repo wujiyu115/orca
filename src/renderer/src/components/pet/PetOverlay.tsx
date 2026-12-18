@@ -5,7 +5,6 @@ import type { DetectedSpriteCacheEntry } from './pet-blob-cache'
 import type { CustomPet } from '../../../../shared/pets/pet-types'
 import { useAppStore } from '../../store'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { usePluginViewCaptureStore } from '@/store/plugins/capture/plugin-view-capture'
 import { getAgentStatusEpochNow } from '@/lib/agent-status/evidence/agent-status-epoch-clock'
 import { AGENT_STATUS_STALE_AFTER_MS } from '../../../../shared/agent-status/contracts/agent-status-freshness'
 import {
@@ -217,8 +216,6 @@ export function PetOverlay(): React.JSX.Element {
   const reducedMotion = usePrefersReducedMotion()
   const { url, sprite, detected } = usePetUrl()
   const size = useAppStoreKey('petSize')
-  // Why: `orca plugin shot` keeps Orca's floating overlays out of the picture.
-  const capturing = usePluginViewCaptureStore((s) => s.capturing)
 
   const { preferredPosition, position, moveTo } = usePetOverlayPosition(size)
   const { dragging, dragAnimation, hovering, dragGeneration, handlers } = usePetPointerInteraction(
@@ -248,8 +245,7 @@ export function PetOverlay(): React.JSX.Element {
         left: position.x,
         top: position.y,
         width: size,
-        height: size,
-        visibility: capturing ? 'hidden' : undefined
+        height: size
       }}
     >
       <div className="pointer-events-none flex size-full items-center justify-end">

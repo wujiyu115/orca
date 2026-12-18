@@ -142,11 +142,11 @@ export function nativeChatComposerSendState(
     hasDraft,
     sendButtonDisabled,
     alternateSend,
-    // Steers the head card in either follow-up mode, or when idle (paused queue); off where the chord offers no choice.
+    // Never where the chord queues, or a second press would steer the card the first one just queued.
     chordSteersHead:
       input.messageDelivery &&
       !input.editSession &&
-      (alternateSend !== undefined || !input.isWorking),
+      (alternateSend === 'steer' || !input.isWorking),
     steerInterrupts: transport?.steerInterrupts === true,
     promptSuggestion:
       input.draft === '' &&

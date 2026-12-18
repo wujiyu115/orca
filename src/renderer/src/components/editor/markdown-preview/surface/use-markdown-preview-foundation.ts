@@ -74,11 +74,8 @@ export function useMarkdownPreviewFoundation({
     : true
   const [activeAnnotationBlockKey, setActiveAnnotationBlockKey] = useState<string | null>(null)
   const activeAnnotationBlockKeyRef = useRef(activeAnnotationBlockKey)
-  // Text selected in the block when its composer opened; the note and composer quote it instead of the whole block.
-  const [annotationSelection, setAnnotationSelection] = useState<{
-    blockKey: string
-    selectedText: string
-  } | null>(null)
+  // Text selected in the block when its composer opened; the note quotes it instead of the whole block.
+  const annotationSelectionRef = useRef<{ blockKey: string; selectedText: string } | null>(null)
   useEffect(() => {
     activeAnnotationBlockKeyRef.current = activeAnnotationBlockKey
   }, [activeAnnotationBlockKey])
@@ -135,8 +132,7 @@ export function useMarkdownPreviewFoundation({
     activeAnnotationBlockKey,
     setActiveAnnotationBlockKey,
     activeAnnotationBlockKeyRef,
-    annotationSelection,
-    setAnnotationSelection,
+    annotationSelectionRef,
     reviewNotesCopied,
     setReviewNotesCopied,
     copiedReviewNoteId,

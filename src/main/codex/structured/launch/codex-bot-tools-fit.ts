@@ -34,11 +34,7 @@ export async function withCodexBotToolsAndSkills<
     threadConfig?: Record<string, unknown>
     linkedSkillsRefused?: () => void
   } & Parameters<typeof prepareCodexThreadSkills>[1]
->(
-  connection: Connection,
-  launch: T,
-  log: Log
-): Promise<{ launch: T; configRead?: unknown; configReadFailed?: true }> {
+>(connection: Connection, launch: T, log: Log): Promise<T> {
   const skills = await prepareCodexThreadSkills(connection, launch, log)
   if (!skills.rootsTaken) {
     launch.linkedSkillsRefused?.()
@@ -49,15 +45,9 @@ export async function withCodexBotToolsAndSkills<
     warnLeftOut(log, fitted.leftOut)
     threadConfig = fitted.threadConfig
   }
-  const next =
-    threadConfig === launch.threadConfig && !skills.threadConfig
-      ? launch
-      : { ...launch, threadConfig: { ...threadConfig, ...skills.threadConfig } }
-  return {
-    launch: next,
-    ...('configRead' in skills ? { configRead: skills.configRead } : {}),
-    ...(skills.configReadFailed ? { configReadFailed: true as const } : {})
-  }
+  return threadConfig === launch.threadConfig && !skills.threadConfig
+    ? launch
+    : { ...launch, threadConfig: { ...threadConfig, ...skills.threadConfig } }
 }
 
 /** Bounds the one `config/read` after a refused open, as the skill setup's read is bounded. */

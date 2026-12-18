@@ -152,7 +152,6 @@ export async function executeAntigravityTargetUsageRead(
       target: ctx.target,
       targetKey: ctx.targetKey,
       networkProxySettings: ctx.networkProxySettings,
-      refreshProxy: ctx.explicit,
       isStillValid
     }),
     combinedSignal

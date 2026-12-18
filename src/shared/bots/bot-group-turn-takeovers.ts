@@ -41,12 +41,7 @@ export const botGroupTakesOverOf = (
   persons: ReadonlySet<string> | undefined
 ): BotGroupTakesOver | undefined => (persons ? (id) => persons.has(id) : undefined)
 
-export type BotGroupTurnStretch = {
-  items: AgentJournalRenderItem[]
-  continuedBy?: string
-  /** Steered into a turn its opener keeps: only that turn's row, for whether it still works. */
-  openerKeepsTurn?: true
-}
+export type BotGroupTurnStretch = { items: AgentJournalRenderItem[]; continuedBy?: string }
 
 type TurnTakeover = { operationId: string; at: number }
 

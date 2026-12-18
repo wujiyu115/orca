@@ -13,8 +13,8 @@ const items = vi.hoisted(
   } => ({ state: { refreshFailed: false, landed: true, pending: false }, read: null })
 )
 
-vi.mock('./use-bot-needs-you-items', () => ({
-  useBotNeedsYouItems: () => ({
+vi.mock('@/components/bots/items/use-bot-items', () => ({
+  useBotItems: () => ({
     read: items.read,
     state: 'ready',
     retry: () => {},

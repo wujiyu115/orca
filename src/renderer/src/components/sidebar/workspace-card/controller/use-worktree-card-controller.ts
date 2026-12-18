@@ -129,7 +129,8 @@ export function useWorktreeCardController(props: ResolvedWorktreeCardProps) {
     isDeleting: linked.isDeleting,
     isSshDisconnected: foundation.isSshDisconnected,
     updateWorktreeMeta: foundation.updateWorktreeMeta,
-    setWorkspaceUnreadByUser: foundation.setWorkspaceUnreadByUser
+    setWorkspaceUnreadByUser: foundation.setWorkspaceUnreadByUser,
+    openModal: foundation.openModal
   })
 
   // Why: delete is destructive, so it only appears while holding Option/Alt, not in the ordinary hover chrome.

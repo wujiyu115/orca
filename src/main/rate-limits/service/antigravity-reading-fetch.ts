@@ -209,7 +209,6 @@ export function fetchAntigravityReadingForTarget(options: {
   target: LocalAccountRuntimeTarget
   targetKey: string
   networkProxySettings?: NetworkProxySettings
-  refreshProxy?: boolean
   isStillValid: () => boolean
   origin?: AntigravityUsageRefreshOrigin
 }): Promise<ProviderRateLimits | null> {
@@ -225,7 +224,6 @@ export function fetchAntigravityReadingForTarget(options: {
             beforeUsage: options.beforeUsage,
             target: options.target,
             networkProxySettings: options.networkProxySettings,
-            refreshProxy: options.refreshProxy,
             ...(reducedDarwinHost
               ? {
                   resolveEnvironment: () => hostShellEnvironment(true),

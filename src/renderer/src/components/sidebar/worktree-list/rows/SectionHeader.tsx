@@ -176,6 +176,7 @@ export function renderWorktreeSectionHeaderRow(
       role="presentation"
       data-worktree-virtual-row
       data-worktree-virtual-row-key={String(vItem.key)}
+      data-worktree-virtual-row-start={vItem.start}
       data-worktree-sticky-header=""
       data-worktree-sticky-header-active={isActiveStickyHeader ? '' : undefined}
       data-index={vItem.index}
@@ -192,7 +193,7 @@ export function renderWorktreeSectionHeaderRow(
             )
           : 'absolute top-0'
       )}
-      {...getStickyHeaderRowProps(vItem, isActiveStickyHeader, args.stickyPush)}
+      {...getStickyHeaderRowProps(isActiveStickyHeader, vItem.start, args.stickyPush)}
     >
       <ProjectHeaderHostTooltip label={label} context={hostContext}>
         <RepoHeaderMenuScope

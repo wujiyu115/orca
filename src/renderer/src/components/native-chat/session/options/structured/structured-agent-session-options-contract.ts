@@ -32,8 +32,7 @@ import type { AgentSessionOptionsResult } from '../../../../../../../shared/agen
 
 export type StructuredSessionConversationSupport = {
   sessionId: string
-  /** Absent from a host that predates them. */
-  commands: readonly AgentSessionConversationCommand[] | undefined
+  commands: readonly AgentSessionConversationCommand[]
   threadGoal: AgentSessionOptionsResult['threadGoal']
   reportedThreadGoal: AgentSessionOptionsResult['reportedThreadGoal']
   contextUsage: AgentSessionOptionsResult['contextUsage']

@@ -110,9 +110,8 @@ it('keeps a journal whose pause table is not the one v1.4.219 created, or a tabl
     'ALTER TABLE queued_message_pauses ADD COLUMN body_json TEXT',
     'ALTER TABLE queued_message_pauses ADD COLUMN body_json TEXT GENERATED ALWAYS AS (reason) VIRTUAL',
     'CREATE TABLE "constructor" (value TEXT)',
-    // An accepted marker table's extra column would go unread.
+    // An accepted import marker's extra column would go unread.
     'ALTER TABLE journal_imports ADD COLUMN payload_json TEXT',
-    'ALTER TABLE journal_set_aside ADD COLUMN payload_json TEXT',
     'ALTER TABLE queued_message_pauses DROP COLUMN recorded_at',
     // The retired column belongs to the queue only.
     'ALTER TABLE journal_rows ADD COLUMN source_json TEXT'
@@ -191,22 +190,17 @@ it('proves once more an inventory refusal saved before historical shapes were ac
     return refused
   }
   // As builds before this one saved them.
-  for (const refusal of [
-    { reason: 'source-inventory' },
-    { reason: 'source-recovery' },
-    { reason: 'source-inventory', inventory: 2 },
-    { reason: 'source-recovery', inventory: 2 }
-  ]) {
-    const earlier = await refusedAs(refusal)
+  for (const reason of ['source-inventory', 'source-recovery']) {
+    const earlier = await refusedAs({ reason })
     await earlier.launch().run()
     expect(earlier.errors).toEqual([])
     expect(existsSync(earlier.filename)).toBe(false)
   }
   // Saved under this inventory check, or for content: honoured without a proof.
   for (const refusal of [
-    { reason: 'source-inventory', inventory: 3 },
+    { reason: 'source-inventory', inventory: 2 },
     // A later build's own inventory check refused it.
-    { reason: 'source-inventory', inventory: 4 },
+    { reason: 'source-inventory', inventory: 3 },
     { reason: 'source-oversize' }
   ]) {
     const kept = await refusedAs(refusal)
@@ -226,7 +220,7 @@ it('saves a refusal older builds honour too', async () => {
     phase: 'refused',
     policy: 3,
     reason: 'source-inventory',
-    inventory: 3
+    inventory: 2
   })
   const legacyProof = vi.spyOn(unknown.readers, 'legacyProof')
   await unknown.launch().run()

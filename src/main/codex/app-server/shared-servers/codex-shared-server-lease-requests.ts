@@ -1,4 +1,3 @@
-import type { CodexAppServerRequestOptions } from '../codex-app-server-connection-types'
 import { CodexAppServerRequestError } from '../codex-app-server-request-error'
 import { CodexAppServerTimeoutError } from '../codex-app-server-session'
 import { DEFAULT_CODEX_REQUEST_TIMEOUT_MS } from '../codex-app-server-connection'
@@ -18,6 +17,8 @@ const METADATA_READS = new Set(['thread/read', 'thread/turns/list', 'thread/load
 
 /** Codex sets this on every command a chat's threads run, so its leftovers are found by lease. */
 export const CODEX_SHARED_LEASE_ENV = 'ORCA_CODEX_SHARED_LEASE'
+
+type RequestOptions = { timeoutMs?: number | null; onReply?: (result?: unknown) => void }
 
 /** What a lease's requests need from the lease itself. */
 export type CodexLeaseRequestOwner = {
@@ -72,7 +73,7 @@ export async function sendCodexLeaseRequest(
   owner: CodexLeaseRequestOwner,
   method: string,
   params: Record<string, unknown> | undefined,
-  options: CodexAppServerRequestOptions
+  options: RequestOptions
 ): Promise<unknown> {
   const { host } = owner
   const opensThread = OPENS_THREAD.has(method)
@@ -110,7 +111,6 @@ export async function sendCodexLeaseRequest(
     method,
     opensThread ? withLeaseTag(params, owner.id, owner.chatEnv) : params,
     {
-      onRequestId: options.onRequestId,
       // Opens stay untimed at the transport; turn/starts keep a 120 s ceiling so heard-but-unanswered
       // starts cannot retain dispatcher waiters or lease closures indefinitely.
       timeoutMs: opensThread

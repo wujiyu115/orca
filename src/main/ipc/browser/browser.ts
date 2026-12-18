@@ -1,6 +1,5 @@
-import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import { readBrowserGuestMetadata } from '../../browser/guest-lifecycle/navigation/browser-guest-metadata'
-import { webContents } from 'electron'
+import { ipcMain, webContents } from 'electron'
 import {
   browserCertificateTrustController,
   browserManager
@@ -60,10 +59,16 @@ export function setAgentBrowserBridgeRef(bridge: AgentBrowserBridge | null): voi
 export function registerBrowserHandlers(
   store: BrowserPasswordsSettingsSource &
     BrowserMemorySaverSettingsSource &
-    BrowserSignInImportSettingsSource,
-  registrar: IpcHandleRegistrar
+    BrowserSignInImportSettingsSource
 ): void {
   resetLazyGrabModeState()
+  ipcMain.removeHandler('browser:registerGuest')
+  ipcMain.removeHandler('browser:isGuestRegistered')
+  ipcMain.removeHandler('browser:getGuestMetadata')
+  ipcMain.removeHandler('browser:repairGuestRegistration')
+  ipcMain.removeHandler('browser:unregisterGuest')
+  ipcMain.removeHandler('browser:activeTabChanged')
+  ipcMain.removeHandler('browser:proceedCertificate')
 
   const registerGuest = (
     event: Electron.IpcMainInvokeEvent,
@@ -111,11 +116,11 @@ export function registerBrowserHandlers(
     return true
   }
 
-  registrar.handle('browser:registerGuest', (event, args: BrowserGuestArgs) =>
+  ipcMain.handle('browser:registerGuest', (event, args: BrowserGuestArgs) =>
     registerGuest(event, args, false)
   )
 
-  registrar.handle(
+  ipcMain.handle(
     'browser:getGuestMetadata',
     (event, args: { browserPageId: string; webContentsId: number }) => {
       if (
@@ -140,7 +145,7 @@ export function registerBrowserHandlers(
   )
 
   // Block SSH webview mounting until its proxy-verified partition is ready.
-  registrar.handle(
+  ipcMain.handle(
     'browser:prepareSshWorkspacePartition',
     async (
       event,
@@ -178,11 +183,11 @@ export function registerBrowserHandlers(
     }
   )
 
-  registrar.handle('browser:repairGuestRegistration', (event, args: BrowserGuestArgs) =>
+  ipcMain.handle('browser:repairGuestRegistration', (event, args: BrowserGuestArgs) =>
     registerGuest(event, args, true)
   )
 
-  registrar.handle(
+  ipcMain.handle(
     'browser:isGuestRegistered',
     (event, args: { browserPageId?: unknown; webContentsId?: unknown }): boolean => {
       if (
@@ -199,7 +204,7 @@ export function registerBrowserHandlers(
     }
   )
 
-  registrar.handle(
+  ipcMain.handle(
     'browser:unregisterGuest',
     (event, args: { browserPageId: string; webContentsId?: number; replacement?: boolean }) => {
       if (!isTrustedBrowserRenderer(event.sender)) {
@@ -238,9 +243,9 @@ export function registerBrowserHandlers(
     }
   )
 
-  registerBrowserPromptHandlers(registrar)
+  registerBrowserPromptHandlers()
 
-  registrar.handle(
+  ipcMain.handle(
     'browser:proceedCertificate',
     (
       event,
@@ -258,7 +263,7 @@ export function registerBrowserHandlers(
   )
 
   // Keep agent commands aligned with the tab the user selected.
-  registrar.handle('browser:activeTabChanged', (event, args: { browserPageId: string }) => {
+  ipcMain.handle('browser:activeTabChanged', (event, args: { browserPageId: string }) => {
     if (!isTrustedBrowserRenderer(event.sender) || typeof args?.browserPageId !== 'string') {
       return false
     }
@@ -279,16 +284,16 @@ export function registerBrowserHandlers(
     return true
   })
 
-  registerBrowserGuestViewHandlers(registrar)
-  registerBrowserGuestDiscardHandlers(registrar)
+  registerBrowserGuestViewHandlers()
+  registerBrowserGuestDiscardHandlers()
   syncBrowserMemorySaverPolicy(store)
-  registerLazyBrowserDictationHandlers(registrar)
+  registerLazyBrowserDictationHandlers()
 
-  registerLazyBrowserGrabHandlers(registrar)
+  registerLazyBrowserGrabHandlers()
 
-  registerLazyBrowserSessionProfileHandlers(registrar)
+  registerLazyBrowserSessionProfileHandlers()
 
-  registerLazyBrowserExtensionIpcHandlers(registrar)
-  registerBrowserPasswordsHandlers(store, registrar)
-  registerBrowserSignInImportHandlers(store, registrar)
+  registerLazyBrowserExtensionIpcHandlers()
+  registerBrowserPasswordsHandlers(store)
+  registerBrowserSignInImportHandlers(store)
 }

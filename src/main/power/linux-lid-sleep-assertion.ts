@@ -1,5 +1,4 @@
 import { spawnProcess } from '@orca/process-host'
-import { isOwnSleepLockObeyed } from './linux-sleep-lock-support'
 
 export const LINUX_LID_SLEEP_ASSERTION_RETRY_MS = 30_000
 // Consecutive failures double the retry delay up to this many base delays.
@@ -14,10 +13,8 @@ type SystemdInhibitProcess = {
   kill: () => boolean
   stdin: {
     destroy(): void
-    write(chunk: string): unknown
     on(event: 'error', listener: SystemdInhibitErrorListener): void
   } | null
-  stdout: { once(event: 'data', listener: () => void): void } | null
   on(event: 'error', listener: SystemdInhibitErrorListener): void
   on(event: 'exit', listener: SystemdInhibitExitListener): void
   on(event: 'close', listener: () => void): void
@@ -30,14 +27,12 @@ type SystemdInhibitProcess = {
 type SystemdInhibitSpawn = (
   command: string,
   args: string[],
-  options: { stdio: ['pipe', 'pipe', 'ignore']; windowsHide: true; shell?: false }
+  options: { stdio: ['pipe', 'ignore', 'ignore']; windowsHide: true; shell?: false }
 ) => SystemdInhibitProcess
 
 type LinuxLidSleepAssertionOptions = {
   logger?: Logger
   now?: () => number
-  /** The lock turned out to be enough alone, so start() now returns true. */
-  onLockObeyed?: (reason: string) => void
   onUnexpectedFailure?: (reason: string) => void
   platform?: NodeJS.Platform
   spawn?: SystemdInhibitSpawn
@@ -55,9 +50,6 @@ export class LinuxLidSleepAssertion {
   private retryNotBefore: number | null = null
   private retryTimer: ReturnType<typeof setTimeout> | null = null
   private systemdInhibitUnavailable = false
-  private lockObeyed = false
-  private lockedChild: SystemdInhibitProcess | null = null
-  private readonly onLockObeyed: (reason: string) => void
   private lastFailureKey: string | null = null
   private warnedForLastFailure = false
   private readonly intentionalStops = new WeakSet<SystemdInhibitProcess>()
@@ -68,21 +60,12 @@ export class LinuxLidSleepAssertion {
     this.logger = options.logger ?? console
     this.now = options.now ?? Date.now
     this.onUnexpectedFailure = options.onUnexpectedFailure ?? (() => {})
-    this.onLockObeyed = options.onLockObeyed ?? (() => {})
     this.platform = options.platform ?? process.platform
     this.spawn =
       options.spawn ?? ((program, args, { stdio }) => spawnProcess({ program, args, stdio }))
   }
 
-  /** Returns whether the lock keeps the computer awake by itself, letting the display go. */
-  start(reason: string, keepScreenOn = false): boolean {
-    this.acquire(reason)
-    return (
-      !keepScreenOn && this.lockObeyed && this.child !== null && this.child === this.lockedChild
-    )
-  }
-
-  private acquire(reason: string): void {
+  start(reason: string): void {
     if (this.platform !== 'linux' || this.child || this.systemdInhibitUnavailable) {
       return
     }
@@ -105,7 +88,7 @@ export class LinuxLidSleepAssertion {
           'cat'
         ],
         {
-          stdio: ['pipe', 'pipe', 'ignore'],
+          stdio: ['pipe', 'ignore', 'ignore'],
           windowsHide: true
         }
       )
@@ -141,21 +124,8 @@ export class LinuxLidSleepAssertion {
     child.on('exit', onExit)
     child.on('close', onClose)
     child.stdin?.on('error', onError)
-    // Not a held lock yet: systemd-inhibit runs cat only once logind grants it, so cat's echo proves it.
-    child.stdout?.once('data', () => void this.onLocked(child))
-    child.stdin?.write('\n')
+    // Not a held lock yet: systemd-inhibit can still exit 1 right after spawning.
     this.resetRetrySuppression()
-  }
-
-  private async onLocked(child: SystemdInhibitProcess): Promise<void> {
-    if (this.child !== child) {
-      return
-    }
-    this.lockedChild = child
-    this.lockObeyed = await isOwnSleepLockObeyed()
-    if (this.lockObeyed && this.child === child) {
-      this.onLockObeyed('linux-lock-obeyed')
-    }
   }
 
   stop(_reason: string): void {

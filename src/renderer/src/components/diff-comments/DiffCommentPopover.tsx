@@ -12,7 +12,6 @@ import { useTranslate } from '@/i18n/use-translate'
 import { installOpenDraftAddReviewNoteGuard } from '../editor/commands/editor-shortcuts'
 import { resolveDiffCommentPopoverTop } from './diff-comment-popover-position'
 import { useActiveEditorTransientDraft } from './active-diff-comment-drafts'
-import { DiffCommentQuote } from './DiffCommentQuote'
 
 // Why: a DOM sibling overlay rather than a Monaco content widget, so it can own a React auto-resizing textarea.
 
@@ -24,7 +23,6 @@ type Props = {
   // Anchor line height, used to flip the popover above the line near the viewport bottom; 0 for non-Monaco callers.
   lineHeight?: number
   title?: string
-  quote?: string
   placeholder?: string
   submitLabel?: string
   submittingLabel?: string
@@ -43,7 +41,6 @@ export function DiffCommentPopover({
   left,
   lineHeight = 0,
   title,
-  quote,
   placeholder: placeholderOverride,
   submitLabel: submitLabelOverride,
   submittingLabel: submittingLabelOverride,
@@ -211,7 +208,6 @@ export function DiffCommentPopover({
                   { value0: lineNumber }
                 ))}
         </div>
-        <DiffCommentQuote quote={quote} />
         <ImeTextarea
           ref={focusTextareaRef}
           className="orca-diff-comment-popover-textarea"

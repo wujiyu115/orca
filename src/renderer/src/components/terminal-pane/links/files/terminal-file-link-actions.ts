@@ -54,7 +54,8 @@ export type TerminalFileLinkActionDeps = {
   sourceTabId?: string | null
   /** Chat menus leave out "Open in new tab"; Open file already places the file beside the chat. */
   omitOpenInNewTab?: boolean
-  confineTo?: TerminalFileOpenDeps['confineTo']
+  /** Require the resolved file to stay inside worktreePath (no cross-workspace fallback, host grant, symlink escape, or directory). */
+  confineToWorktree?: boolean
   onContainmentRefused?: (reason: 'outside-worktree' | 'is-directory') => void
   openInOwnerWindow?: TerminalFileOpenDeps['openInOwnerWindow']
 }
@@ -109,7 +110,7 @@ export function buildFileLinkActions(
     deps.worktreePath,
     deps.runtimeEnvironmentId
   )
-  const worktreeRoot = deps.confineTo
+  const worktreeRoot = deps.confineToWorktree
     ? null
     : resolveKnownWorktreeRootPathLink(mappedPath, useAppStore.getState(), fileContext)
   const canOpenWithSystemDefault = shouldOpenTerminalFileWithSystemDefault(fileContext)
@@ -190,9 +191,9 @@ export function buildFileLinkActions(
         external: true,
         label: getRevealInFileManagerLabel(t),
         run: async () => {
-          if (deps.confineTo) {
+          if (deps.confineToWorktree) {
             const confinedStat = await statConfinedFile(
-              deps.confineTo,
+              fileContext,
               mappedPath,
               beginLinkOpenRequest(),
               deps

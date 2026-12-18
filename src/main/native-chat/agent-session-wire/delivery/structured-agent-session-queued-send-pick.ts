@@ -30,19 +30,22 @@ import {
 
 /** Whether a manual Send must switch agents first, exactly as the queue would at dispatch. */
 export function queuedCardPicksOtherAgent(
+  context: StructuredAgentSessionMutationContext,
   record: AgentSessionRecord | null,
-  row: QueuedMessageRow,
-  picksApply: boolean
+  row: QueuedMessageRow
 ): boolean {
   return Boolean(
-    picksApply && row.targetSelection && record && row.targetSelection.agent !== record.provider
+    row.targetSelection &&
+    record &&
+    row.targetSelection.agent !== record.provider &&
+    (context.deps.isProviderSwitchReleased?.() ?? isAgentSessionProviderSwitchReleased())
   )
 }
 
 /** A manual Send that can't hand over now stays a card. Work that can't take input yet (starting,
  *  stopping, a different Codex choice) gets it as a steer; a card picked for another agent never
  *  steers, and switches once the turn ends. */
-async function queuedSendWaits(
+export async function queuedSendWaits(
   context: StructuredAgentSessionMutationContext,
   sessionId: string,
   record: AgentSessionRecord | null,
@@ -98,9 +101,9 @@ function owedSwitchWorkRefusal(block: ProviderSwitchOwedWorkBlock): AgentSession
       )
 }
 
-/** Why a manual Send of a pick can't go: unsupported device, open worker task, or background
- *  child work still owed on the outgoing agent. */
-async function queuedSendPickRefusal(
+/** Why a manual Send of a pick can't go: unsupported device, open worker task, running turn on a
+ *  returned card, or background child work still owed on the outgoing agent. */
+export async function queuedSendPickRefusal(
   context: StructuredAgentSessionMutationContext,
   caller: Pick<StructuredAgentSessionCaller, 'readsAgent'>,
   sessionId: string,
@@ -119,7 +122,15 @@ async function queuedSendPickRefusal(
     context.sessions.get(sessionId),
     { skipChildWork: busy }
   )
-  return block ? owedSwitchWorkRefusal(block) : null
+  if (block) {
+    return owedSwitchWorkRefusal(block)
+  }
+  return row.state === 'returned' && busy
+    ? refuseUnclassified(
+        'agent_session_operation_invalid',
+        'Send this message again once the current turn ends.'
+      )
+    : null
 }
 
 /** Guard Send all when Run 0 switches agents so handover never strands a pending submission. */
@@ -142,14 +153,12 @@ export async function queuedSendAllPickRefusal(
 }
 
 /** A manual Send's options: a pick's own, filtered for its agent, when Send switches to it;
- *  otherwise the card's turn options, as the queue reads them. A returned card's Retry takes the
- *  session's model and effort together, since a stale effort may not fit the new model. */
-function queuedSendOptions(
+ *  otherwise the card's turn options, as the queue reads them. */
+export function queuedSendOptions(
   context: StructuredAgentSessionMutationContext,
   record: AgentSessionRecord | null,
   row: QueuedMessageRow,
-  picksOtherAgent: boolean,
-  picksApply: boolean
+  picksOtherAgent: boolean
 ): Record<string, string> | undefined {
   if (picksOtherAgent && row.targetSelection) {
     return filterSupportedSwitchOptions(
@@ -159,87 +168,28 @@ function queuedSendOptions(
     )
   }
   // Main's one reader for a card's turn options (#56454), as claim and steer use it.
-  const base = queuedCardTurnOptions(row, picksApply, record ?? undefined)
-  const session = record?.options
-  const followsSession =
-    row.state === 'returned' &&
-    (Boolean(session?.model) ||
-      readAgentSessionFailureFact(row.returnedRejection)?.kind === 'modelUnavailable')
-  if (!followsSession) {
+  const base = queuedCardTurnOptions(
+    row,
+    context.deps.isProviderSwitchReleased?.(),
+    record ?? undefined
+  )
+  if (
+    row.state !== 'returned' ||
+    readAgentSessionFailureFact(row.returnedRejection)?.kind !== 'modelUnavailable'
+  ) {
     return base
   }
   const { model: _model, effort: _effort, ...rest } = base ?? {}
   const next: Record<string, string> = {
     ...rest,
-    ...(session?.model ? { model: session.model } : {}),
-    ...(session?.effort ? { effort: session.effort } : {})
+    ...(record?.options?.model ? { model: record.options.model } : {}),
+    ...(record?.options?.effort ? { effort: record.options.effort } : {})
   }
   return Object.keys(next).length > 0 ? next : undefined
 }
 
-/** Resolves a manual queued Send/Retry to a refusal, a wait behind the running turn, or a send.
- *  Only a returned card's Retry follows a staged agent switch: a returned card never waits behind
- *  a turn, so the switch can't end one without the card saying so. */
-export async function prepareQueuedSendDispatch(args: {
-  context: StructuredAgentSessionMutationContext
-  caller: Pick<StructuredAgentSessionCaller, 'readsAgent'>
-  sessionId: string
-  record: AgentSessionRecord | null
-  row: QueuedMessageRow
-  work: Awaited<ReturnType<typeof contextStructuredAgentSessionCurrentWork>>
-  journal: Pick<SqlAgentSessionJournal, 'queuedMessages'>
-}): Promise<
-  | { kind: 'refused'; refusal: AgentSessionWireRefusal }
-  | { kind: 'wait'; card: QueuedMessageRow; interruptTurnId: string | null }
-  | {
-      kind: 'send'
-      options?: Record<string, string>
-      targetSelection?: QueuedMessageRow['targetSelection']
-    }
-> {
-  const { context, caller, sessionId, record, row, work, journal } = args
-  const picksApply =
-    context.deps.isProviderSwitchReleased?.() ?? isAgentSessionProviderSwitchReleased()
-  const returned = row.state === 'returned'
-  const retargeted =
-    picksApply && returned && record?.stagedTargetSelection
-      ? { ...row, targetSelection: record.stagedTargetSelection }
-      : row
-  const picksOtherAgent = queuedCardPicksOtherAgent(record, retargeted, picksApply)
-  const refusal = picksOtherAgent
-    ? await queuedSendPickRefusal(context, caller, sessionId, retargeted, work)
-    : null
-  if (refusal) {
-    return { kind: 'refused', refusal }
-  }
-  const options = queuedSendOptions(context, record, retargeted, picksOtherAgent, picksApply)
-  const pick = picksApply ? retargeted.targetSelection : undefined
-  const targetSelection =
-    returned && !picksOtherAgent && pick && options ? { ...pick, options } : pick
-  const sentRow = returned
-    ? { ...retargeted, ...(options && { options }), ...(targetSelection && { targetSelection }) }
-    : row
-  if (await queuedSendWaits(context, sessionId, record, work, sentRow, picksOtherAgent)) {
-    // queue-steer leaves a returned card as it is, so a waiting Retry would do nothing.
-    if (returned) {
-      return {
-        kind: 'refused',
-        refusal: refuseUnclassified(
-          'agent_session_operation_invalid',
-          'Send this message again once the current turn ends.'
-        )
-      }
-    }
-    const card =
-      (await journal.queuedMessages.steerWhenReady(row.messageId, picksOtherAgent)) ?? row
-    const interruptTurnId = await turnToInterrupt(journal, row, picksOtherAgent, work)
-    return { kind: 'wait', card, interruptTurnId }
-  }
-  return { kind: 'send', options, targetSelection }
-}
-
 /** The running turn a pick may end: only when the drain would hand this card over next. */
-async function turnToInterrupt(
+export async function turnToInterrupt(
   journal: Pick<SqlAgentSessionJournal, 'queuedMessages'>,
   row: QueuedMessageRow,
   picksOtherAgent: boolean,

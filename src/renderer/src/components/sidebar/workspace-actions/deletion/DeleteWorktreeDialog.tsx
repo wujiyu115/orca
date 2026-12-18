@@ -156,8 +156,6 @@ const DeleteWorktreeDialog = React.memo(function DeleteWorktreeDialog() {
   const lineageDeleteDescription = getDeleteWorktreeLineageDialogDescription(
     {
       childWorkspaceCount,
-      keepChildren: preserveChildrenSelected,
-      isFolderWorkspaceDelete,
       deleteTargetCount: lineageDelete.deleteAllTargets.length,
       folderWorkspaceDeleteCount: lineageFolderWorkspaceDeleteCount,
       hasTaskFolder: lineageDelete.deleteAllTargets.some((target) => target.taskFolderRoot)
@@ -311,8 +309,10 @@ const DeleteWorktreeDialog = React.memo(function DeleteWorktreeDialog() {
   const title = getDeleteWorktreeDialogTitle(
     {
       isBatchDelete,
+      deleteAllLineage,
       name: worktree?.displayName ?? '',
-      worktreeCount: worktrees.length
+      worktreeCount: worktrees.length,
+      childWorkspaceCount
     },
     t
   )
@@ -334,7 +334,7 @@ const DeleteWorktreeDialog = React.memo(function DeleteWorktreeDialog() {
           mainWorktreeBlocker={isMainWorktree ? deleteCopy.mainWorktreeBlocker : null}
           targetClassName={deleteCopy.targetClassName}
           targetName={isBatchDelete ? undefined : worktree?.displayName}
-          description={(canDeleteAllLineage && lineageDeleteDescription) || deleteCopy.description}
+          description={deleteAllLineage ? lineageDeleteDescription : deleteCopy.description}
         />
 
         {isMainWorktree ? null : hasLineageReview && worktree ? (

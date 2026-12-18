@@ -34,7 +34,6 @@ import { botHome } from '../../../shared/bots/bot-home-of'
 import { personWorkspaceKey } from '../../../shared/workspace/identity/person-workspace-key'
 import { TEAMMATE_HOMES_SESSION_PARTITION } from '../../../shared/workspace-session/teammate-homes-session-partition'
 import { teammateHomeFirstSettled } from './teammate-home-first'
-import { loadBotSubsystems } from '../../runtime/construction/bot-subsystems-slot'
 
 export { B, C }
 
@@ -131,8 +130,6 @@ export async function rig(
   } = {}
 ) {
   const chats = options.chats ?? {}
-  // A profile with a saved agent loads the bot subsystems before its runtime.
-  await loadBotSubsystems()
   // A first tab-list call opens that teammate's Home, whose agent home is made under the app's data folder.
   stubUserData()
   const opened =

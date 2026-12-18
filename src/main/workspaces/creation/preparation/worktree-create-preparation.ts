@@ -14,7 +14,8 @@ import { isWindowsAbsolutePathLike } from '../../../../shared/file-access/cross-
 import type {
   PreparedCheckoutMissReason,
   PreparedCheckoutOrigin,
-  PreparedCheckoutReset
+  PreparedCheckoutReset,
+  WorktreeCreatePhase
 } from '../../../../shared/worktree/creation/create-timing-vocabulary'
 import type {
   AddWorktreeOptions,
@@ -22,6 +23,7 @@ import type {
 } from '../../../git/worktrees/worktree-operation-options'
 import {
   _resetPreparationPoolForTests,
+  hasPendingPreparations,
   startPreparation,
   type PreparationEntry
 } from './worktree-create-preparation-pool'
@@ -36,12 +38,9 @@ import {
   type ReservedPreparation
 } from './worktree-create-preparation-reservation'
 import {
-  PreparedCheckoutBranchConfigError,
   PreparedWorktreeFinalizationPendingError,
   finalizePreparedWorktree
 } from '../../../git/worktrees/creation/worktree-create-preparation'
-import { hasBranchConditionalConfigInclude } from '../../../git/worktrees/creation/worktree-cow-config-fingerprint'
-import { warmCowTemplateInBackground } from '../../../git/worktrees/creation/worktree-cow-template'
 import {
   getLocalProjectWorktreeGitOptions,
   getWorktreeMirrorDistro
@@ -55,11 +54,13 @@ import {
   resetPreparationConsumeHistoryForTests
 } from './worktree-create-preparation-burst'
 import { toHostFilesystemPath } from '../../../filesystem/host-tree-removal'
-import { timePhase, type ConsumePreparedWorktreeArgs } from './worktree-preparation-consumption'
+import type { ConsumePreparedWorktreeArgs } from './worktree-preparation-consumption'
 
 import { getRepoRoutingConnectionId } from '../../../../shared/execution-host/execution-host'
 
-export { hasPendingPreparations as hasPendingWorktreeCreatePreparations } from './worktree-create-preparation-pool'
+export function hasPendingWorktreeCreatePreparations(): boolean {
+  return hasPendingPreparations()
+}
 
 /** Fire once in the create's outermost finally, after startup or any post-consume failure. */
 export type PreparationRearmHolder = { fire: () => void }
@@ -77,6 +78,14 @@ export type PreparedWorktreeCreateAttempt =
       rearm: () => void
     }
   | { status: 'miss'; reason: PreparedCheckoutMissReason; rearm?: () => void }
+
+function timePhase<T>(
+  args: ConsumePreparedWorktreeArgs,
+  phase: WorktreeCreatePhase,
+  operation: () => Promise<T>
+): Promise<T> {
+  return args.timing ? args.timing.time(phase, operation) : operation()
+}
 
 export type WorktreePreparationStore = Omit<ProjectRuntimeResolutionStore, 'getSettings'> & {
   getSettings(): Pick<
@@ -108,17 +117,11 @@ async function prepareWorktreeCreateInBackground(
   }
   const options = getLocalProjectWorktreeGitOptions(store, repo)
   // Resolve WSL homes asynchronously with createLocalWorktree's mirror distro and root key.
-  const [workspaceRoot, canonicalBase, hasBranchInclude] = await Promise.all([
-    computeWorkspaceRootAsync(
-      repo.path,
-      getWorktreePathSettings(repo, store.getSettings(), getWorktreeMirrorDistro(store, repo))
-    ),
-    canonicalBaseRef(repo.path, baseBranch, options),
-    hasBranchConditionalConfigInclude(repo.path, options)
-  ])
-  if (hasBranchInclude) {
-    return
-  }
+  const workspaceRoot = await computeWorkspaceRootAsync(
+    repo.path,
+    getWorktreePathSettings(repo, store.getSettings(), getWorktreeMirrorDistro(store, repo))
+  )
+  const canonicalBase = await canonicalBaseRef(repo.path, baseBranch, options)
   // Project removal already released this repo's checkouts; arming one now would orphan it.
   if (store.getRepo && !store.getRepo(repo.id)) {
     return
@@ -183,7 +186,7 @@ function releaseClaimAfterCreate(reservation: PreparationClaim): () => void {
   }
 }
 
-/** Defer replacement until startup finishes so its disk work does not compete with this create. */
+/** Defer burst replacement until startup finishes so its disk work does not compete with this create. */
 function deferRearmPreparation(
   entry: PreparationEntry,
   reservation: PreparationClaim,
@@ -203,26 +206,13 @@ function deferRearmPreparation(
       startDeferredPreparation(preparation)
     }
     if (continuesBurst && !requestedBaseArmed) {
-      if (entry.canPrepare && !entry.canPrepare()) {
-        return
-      }
-      // Sequence prepared checkout materialization behind template warming to avoid two concurrent full checkouts.
-      const { repoPath, workspaceRoot, options, canPrepare } = entry
-      const beforeMaterialization = warmCowTemplateInBackground(
-        repoPath,
-        workspaceRoot,
-        canonicalBase,
-        options
-      )
       startDeferredPreparation({
         args: {
-          repoPath,
-          workspaceRoot,
+          repoPath: entry.repoPath,
+          workspaceRoot: entry.workspaceRoot,
           baseBranch,
           canonicalBase,
-          options,
-          canPrepare,
-          beforeMaterialization
+          options: entry.options
         },
         kind: 'automatic'
       })
@@ -258,7 +248,7 @@ async function attemptPreparedWorktreeCreate(
   const options = args.options ?? {}
   const claim = await claimPreparedWorktree(args, options)
   if (claim.status === 'miss') {
-    return claim
+    return { status: 'miss', reason: claim.reason, ...(claim.rearm ? { rearm: claim.rearm } : {}) }
   }
   const { entry, reservation } = claim
   try {
@@ -280,8 +270,7 @@ async function attemptPreparedWorktreeCreate(
           args.refreshLocalBaseRef,
           options,
           entry.lockReason,
-          entry.operation,
-          entry.lockPath
+          entry.operation
         )
       }
     )
@@ -306,15 +295,15 @@ async function attemptPreparedWorktreeCreate(
       releaseClaimAfterCreate(reservation)()
       throw error.originalError
     }
-    const rearm = releaseClaimAfterCreate(reservation)
-    if (error instanceof PreparedCheckoutBranchConfigError) {
-      return { status: 'miss', reason: 'branch_config', rearm }
-    }
     console.warn(
       '[worktree-create] prepared checkout could not be finalized; using normal add',
       error
     )
-    return { status: 'miss', reason: 'finalize_failed', rearm }
+    return {
+      status: 'miss',
+      reason: 'finalize_failed',
+      rearm: releaseClaimAfterCreate(reservation)
+    }
   }
 }
 

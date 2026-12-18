@@ -297,13 +297,6 @@ export function nativeChatToolLineLabel(
         failed: 'triedSearchWeb'
       })
     }
-  } else if (category === null) {
-    // A generic call (e.g. an ACP title) that carries a command opens to it, not just its clipped preview.
-    const plainCommand = nativeChatPlainCommandInput(call.input)?.trim()
-    if (plainCommand && plainCommand !== target) {
-      commandDetail = plainCommand
-      title = plainCommand
-    }
   }
   return { verb, target, title, command, filePath, fullCommand, commandDetail, commandLanguage }
 }

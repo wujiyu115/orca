@@ -1,4 +1,6 @@
 import { registerAcpRelayAgent } from '../../../acp/process/acp-relay-work-markers'
+import { AcpAtRestCommandCatalog } from '../../../acp/discovery/acp-at-rest-commands'
+import { resolveNativeChatVisualsSkillLocation } from '../../../native-chat/conversation-files/native-chat-visuals-skill-location'
 import { withSupportedCodexCli } from '../../../codex/structured/launch/codex-cli-installation-error'
 import { codexStructuredLaunchPart } from '../../../codex/structured/launch/codex-structured-launch-resolution'
 import { claudeStructuredLaunchPart } from '../../../claude/structured/launch/claude-structured-launch-resolution'
@@ -18,11 +20,8 @@ import {
   acpConversationTitleSyncDeps,
   nameChatFromClaudeRename
 } from '../naming/claude-user-rename'
-import {
-  acpAtRestCommandCatalog,
-  claudeAtRestDiscovery,
-  codexAtRestSkillRoots
-} from './structured-agent-at-rest-discovery'
+import { claudeAtRestDiscovery, codexAtRestSkillRoots } from './structured-agent-at-rest-discovery'
+import { acpListsCommandsAtRest } from '../../../acp/discovery/acp-model-discovery-policy'
 import type { AcpLaunchSpec } from '../../../acp/launch/acp-launch-contract'
 import { acpStructuredAgentDefinition } from '../../../acp/session/acp-structured-agent-definitions'
 import type { SavedProviderTurnReads } from '../../../native-chat/agent-session-journal/journal-provider-turn-saved'
@@ -60,12 +59,6 @@ function savedProviderTurns(context: StructuredAgentAdapterContext): SavedProvid
   }
 }
 
-function optionalBackgroundCompaction(backgroundCompaction?: () => boolean): {
-  backgroundCompaction?: () => boolean
-} {
-  return backgroundCompaction ? { backgroundCompaction } : {}
-}
-
 function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredAgentRuntimeAdapter {
   const { deps, followUps, host } = context
   const providerInvocation = {
@@ -96,15 +89,13 @@ function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredA
             ? { prepareLaunchAccountHome: deps.prepareLaunchAccountHome }
             : {}),
           ...(deps.resolveCodexCommand ? { resolveCommand: deps.resolveCodexCommand } : {}),
-          ...(deps.sharedCodexServers ? { sharedServers: deps.sharedCodexServers } : {}),
-          ...optionalBackgroundCompaction(deps.nativeChatBackgroundCompaction)
+          ...(deps.sharedCodexServers ? { sharedServers: deps.sharedCodexServers } : {})
         })
       ),
       deps.readCodexInstallation
     ),
     ...(deps.openCodexConnection ? { openConnection: deps.openCodexConnection } : {}),
     ...(deps.sharedCodexServers ? { sharedServers: deps.sharedCodexServers } : {}),
-    ...optionalBackgroundCompaction(deps.nativeChatBackgroundCompaction),
     ...(deps.codexSystemDefaultHomeSelected
       ? { systemDefaultHomeSelected: deps.codexSystemDefaultHomeSelected }
       : {}),
@@ -168,13 +159,11 @@ function createClaudeAdapter(
           ...(deps.claudeCliFlags ? { cliFlags: deps.claudeCliFlags } : {}),
           ...(deps.nativeChatPromptSuggestions
             ? { promptSuggestions: deps.nativeChatPromptSuggestions }
-            : {}),
-          ...optionalBackgroundCompaction(deps.nativeChatBackgroundCompaction)
+            : {})
         }),
         deps.workspaceTrust
       )
     ),
-    ...optionalBackgroundCompaction(deps.nativeChatBackgroundCompaction),
     ...(deps.resolveClaudeCommand ? { resolveClaudeCommand: deps.resolveClaudeCommand } : {}),
     ...(deps.claudeCliFlags ? { claudeCliFlags: deps.claudeCliFlags } : {}),
     ...(overlay ? { resolveClaudeLaunchEnv: overlay } : {}),
@@ -209,7 +198,6 @@ function createAcpAdapter(
       ...deps.acpLaunchCommand,
       resolveLaunchArgs: () => deps.resolveLaunchArgs(spec.agent),
       dataDirectory: deps.stateDirectory,
-      ...optionalBackgroundCompaction(deps.nativeChatBackgroundCompaction),
       logger: deps.logger
     })
     const part =
@@ -224,7 +212,25 @@ function createAcpAdapter(
         ...deps.acpLaunchCommand,
         dataDirectory: deps.stateDirectory
       },
-      ...acpAtRestCommandCatalog(spec, context),
+      // A throwaway session in the chat's folder reports the commands that chat gets.
+      ...(acpListsCommandsAtRest(spec.modelDiscovery)
+        ? {
+            atRestCommands: new AcpAtRestCommandCatalog(spec, {
+              ...deps.acpLaunchCommand,
+              resolveWorkspacePath: deps.resolveWorkspacePath,
+              resolveEnvironment: context.environment.resolveBaseEnvironment,
+              refreshEnvironmentAfterMiss: context.environment.refreshAfterMissingProgram,
+              resolveLaunchEnv: deps.resolveAgentLaunchEnv,
+              resolveCommandSettings: deps.resolveAgentCommandSettings,
+              dataDirectory: deps.stateDirectory,
+              resolveVisualsSkill: () =>
+                deps.nativeChatVisuals && deps.nativeChatVisuals.isEnabled?.() !== false
+                  ? resolveNativeChatVisualsSkillLocation()
+                  : Promise.resolve(null),
+              logger: deps.logger
+            })
+          }
+        : {}),
       resolveLaunch: composeStructuredLaunch(definition, sources, part),
       readLaunch: composeStructuredLaunchRead(definition, sources, part),
       dataDirectory: deps.stateDirectory,
@@ -254,7 +260,6 @@ function createAcpAdapter(
       },
       ...(deps.readProcessStartTime ? { readProcessStartTime: deps.readProcessStartTime } : {}),
       hasActiveWorkerDispatch: deps.hasActiveWorkerDispatch,
-      ...optionalBackgroundCompaction(deps.nativeChatBackgroundCompaction),
       onDispatchSettledLate: followUps.onDispatchSettledLate,
       persistResumePoint: async ({ sessionId, fence, handle }) => {
         await context.store.updateRecord(sessionId, {

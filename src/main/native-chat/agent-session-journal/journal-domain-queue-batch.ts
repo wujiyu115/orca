@@ -4,7 +4,7 @@ import type Database from '../../sqlite/sync-database'
 import { isBotGroupMemberSession } from '../../../shared/bots/bot-group'
 import { agentSessionSendBodyFingerprint } from '../../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import { queueBatchCompatibility } from '../../../shared/agent-session/view/structured-agent-session-queue-batch'
-import { queuedMessageShowsAsCard as showsCard } from '../../../shared/agent-session/view/structured-agent-session-queued-cards'
+import { queuedMessageShowsAsCard } from '../../../shared/agent-session/view/structured-agent-session-queued-cards'
 import { queuedMessageIsWaitingAgentMail } from '../../../shared/agent-session/view/structured-agent-session-waiting-agent-mail'
 import { combinedQueueBody, refuseBatch } from './journal-domain-queue-batch-body'
 import { journalDomainHeldMessageIds } from './journal-domain-edit-leases'
@@ -17,7 +17,6 @@ import {
 import { JournalSqlScope } from './journal-sql-scope'
 import {
   insertJournalDomainQueueRow,
-  journalDomainAdmittedPersonal as isPersonalCard,
   replaceJournalDomainQueueRow
 } from './journal-domain-queue-rows'
 import { appendJournalSqlEvent } from './journal-sql-event-tail'
@@ -29,7 +28,6 @@ import { writeJournalDomainQueueReopenMark } from './journal-domain-queue-pauses
 import { queueSplitHold } from './queued-messages/queued-message-split-hold'
 import {
   queueBatchRevision,
-  queuePauseHolding,
   visibleResumableQueuePause
 } from './queued-messages/queued-message-pause'
 import {
@@ -70,7 +68,7 @@ export function admitJournalQueueBatch(
   facts: JournalWriterHostFacts & { send?: JournalBatchAuthority },
   savedAt: number
 ) {
-  const { batch, clientMessageId, fence } = operation
+  const { batch } = operation
   if (facts.send?.handle !== target.ownerToken) {
     refuseBatch('changed')
   }
@@ -125,7 +123,7 @@ export function admitJournalQueueBatch(
     refuseBatch('working')
   }
 
-  // Match the cards covered by the published pause.
+  // Matches the publication, which shows waiting notices as cards while any pause is visible.
   const paused = visibleResumableQueuePause(pauses, liveCards) !== null
   const requested = new Set(batch.messageIds)
   const rows = live.filter(({ card }) => {
@@ -139,7 +137,7 @@ export function admitJournalQueueBatch(
     // Waiting mail is normally drawn in the transcript. If a client shows it as a card,
     // keep that member in the compatibility check so the entire request is refused.
     return (
-      showsCard(message, paused && (isPersonalCard(card) || !!queuePauseHolding(pauses, card))) &&
+      queuedMessageShowsAsCard(message, paused) &&
       (!queuedMessageIsWaitingAgentMail(message) || requested.has(card.messageId))
     )
   })
@@ -179,6 +177,7 @@ export function admitJournalQueueBatch(
   if (!firstRun) {
     throw new Error('queue batch produced no submissions')
   }
+  const { clientMessageId, fence } = operation
   if (
     liveSelection &&
     (runs.length !== 1 ||

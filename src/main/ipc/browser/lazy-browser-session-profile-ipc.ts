@@ -1,6 +1,7 @@
+import { ipcMain } from 'electron'
 import { browserSessionRegistry } from '../../browser/sessions/profiles/browser-session-registry'
 import { isTrustedBrowserRenderer } from './browser-renderer-trust'
-import { registerLazyIpcHandleGroup, type IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { registerLazyIpcHandleGroup } from '../lazy-ipc-handle-group'
 
 const BROWSER_SESSION_PROFILE_IPC_CHANNELS = [
   'browser:session:createProfile',
@@ -16,6 +17,7 @@ const BROWSER_SESSION_PROFILE_IPC_CHANNELS = [
   'browser:session:clearGoogleCookies',
   'browser:session:importFromBrowserForClientHost',
   'browser:session:importCookiesForClientHost',
+  'browser:session:clientRouteImportSources',
   'browser:session:clearCookies',
   'browser:session:clearCookiesForClientHost',
   'browser:session:clearCookiesForSshHost',
@@ -28,17 +30,16 @@ const BROWSER_SESSION_PROFILE_IPC_CHANNELS = [
   'browser:session:importDataFromBrowser'
 ] as const
 
-export function registerLazyBrowserSessionProfileHandlers(registrar: IpcHandleRegistrar): void {
-  registrar.handle('browser:session:listProfiles', (event) =>
+export function registerLazyBrowserSessionProfileHandlers(): void {
+  ipcMain.removeHandler('browser:session:listProfiles')
+  ipcMain.handle('browser:session:listProfiles', (event) =>
     isTrustedBrowserRenderer(event.sender) ? browserSessionRegistry.listProfiles() : []
   )
-  registerLazyIpcHandleGroup(
-    BROWSER_SESSION_PROFILE_IPC_CHANNELS,
-    async (ipc) => {
-      const { registerBrowserSessionProfileHandlers } =
-        await import('./browser-session-profile-ipc')
-      registerBrowserSessionProfileHandlers(ipc)
-    },
-    registrar
-  )
+  for (const channel of BROWSER_SESSION_PROFILE_IPC_CHANNELS) {
+    ipcMain.removeHandler(channel)
+  }
+  registerLazyIpcHandleGroup(BROWSER_SESSION_PROFILE_IPC_CHANNELS, async (ipc) => {
+    const { registerBrowserSessionProfileHandlers } = await import('./browser-session-profile-ipc')
+    registerBrowserSessionProfileHandlers(ipc)
+  })
 }

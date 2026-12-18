@@ -2,7 +2,6 @@ import type { TerminalFileOpenDeps } from '@/components/terminal-pane/links/file
 import { nativeChatPathBase } from '../../../../../../shared/native-chat/file-access/native-chat-path-base'
 import { runtimeEnvironmentIdOrLocalUnlessTwin } from '../../../../lib/workspace/ownership/worktree-runtime-owner'
 import type { AppState } from '../../../../store/types'
-import type { NativeChatWebLinkSourceResolver } from './use-native-chat-link-actions'
 import type { WorktreeRuntimeOwnerState } from '../../../../lib/workspace/ownership/worktree-runtime-owner-state'
 import {
   resolveNativeChatSessionFolder,
@@ -26,8 +25,6 @@ export type NativeChatFileLinkContext = {
   pathBase?: string
   /** An item view's bot: opens in the window that shows the bot's workspace when another does. */
   openInOwnerWindow?: TerminalFileOpenDeps['openInOwnerWindow']
-  openWebInOwnerWindow?: (url: string) => boolean
-  resolveWebLinkSource?: NativeChatWebLinkSourceResolver
 }
 
 export type NativeChatFileLinkState = Pick<

@@ -17,7 +17,6 @@ import {
   type DetailsHtmlToken,
   type ToggleHeadingVariant
 } from './details-markdown-html'
-import { wrapOrcaDetailsNodeView } from './rich-markdown-details-node-view'
 
 const TOGGLE_HEADING_PLACEHOLDERS: Record<ToggleHeadingVariant, readonly [string, string]> = {
   'heading-1': ['auto.components.editor.rich.markdown.slash.commands.e66e7f04c6', 'Heading 1'],
@@ -220,10 +219,6 @@ const OrcaDetails = Details.extend({
         }
       }
     }
-  },
-  addNodeView() {
-    const createParentView = this.parent?.()
-    return createParentView ? wrapOrcaDetailsNodeView(createParentView) : null
   },
   addKeyboardShortcuts() {
     const parentShortcuts = this.parent?.() ?? {}

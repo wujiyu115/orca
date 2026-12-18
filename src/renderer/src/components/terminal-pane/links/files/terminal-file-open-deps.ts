@@ -7,10 +7,7 @@ import {
   isUncHostAccessCancelledError
 } from '../../../../../../shared/file-access/local-file-access'
 import { isSshWorkspaceGrantRefusal } from '@/runtime/files/grants/runtime-terminal-artifact-grant'
-import {
-  getTerminalFileContext,
-  type TerminalFileContext
-} from '../../host-files/terminal-file-path-mapping'
+import type { TerminalFileContext } from '../../host-files/terminal-file-path-mapping'
 import {
   CLIENT_LOCAL_FILE_TARGET,
   hostGrantedEditorFields,
@@ -50,14 +47,12 @@ export type TerminalFileOpenDeps = {
   explicitDestination?: ExplicitFileOpenDestination
   /** An explicit 'orca-browser' open that showed no page (refused, unsupported, failed or unroutable). */
   onBrowserOpenFailure?: () => void
-  /** Require the file to stay inside this folder (no cross-workspace fallback, host grant, symlink escape, or directory); it still opens in worktreeId. */
-  confineTo?: ConfinedFolder
+  /** Require the resolved file to stay inside worktreePath (no cross-workspace fallback, host grant, symlink escape, or directory). */
+  confineToWorktree?: boolean
   onContainmentRefused?: (reason: 'outside-worktree' | 'is-directory') => void
   /** Opens the file in the window that shows deps.worktreeId instead; true when it went there. */
   openInOwnerWindow?: (open: OwnerWindowFileOpen) => boolean
 }
-
-export type ConfinedFolder = { worktreeId: string; worktreePath: string }
 
 type OwnerWindowFileOpen = {
   filePath: string
@@ -129,19 +124,11 @@ export function reportTerminalFileOpenError(
 
 /** Stat a confined path directly, refusing symlink escapes, out-of-root errors, and directories. */
 export async function statConfinedFile(
-  confineTo: ConfinedFolder,
+  fileContext: Parameters<typeof statUserOpenedPath>[0],
   mappedFilePath: string,
   isCurrentRequest: () => boolean,
-  deps: Pick<
-    TerminalFileOpenDeps,
-    'runtimeEnvironmentId' | 'onContainmentRefused' | 'onOpenFailure'
-  >
+  deps: Pick<TerminalFileOpenDeps, 'onContainmentRefused' | 'onOpenFailure'>
 ): Promise<{ isDirectory: false; escapesWorktree: false } | null> {
-  const fileContext = getTerminalFileContext(
-    confineTo.worktreeId,
-    confineTo.worktreePath,
-    deps.runtimeEnvironmentId
-  )
   let statResult: Awaited<ReturnType<typeof statUserOpenedPath>>
   try {
     statResult = await statUserOpenedPath(fileContext, mappedFilePath)

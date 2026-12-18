@@ -5,6 +5,7 @@ import { areWorktreePathsEqual } from '../../git/worktrees/catalog/worktree-path
 import { onWorktreeScanGenerationBump } from '../../git/worktrees/catalog/worktree-scan-cache'
 import { preserveFolderUpgradeWorktreePath } from './folder-upgrade-worktree-path'
 import {
+  onWorktreeCatalogHeadsPatched,
   patchMatchingCatalogEntries,
   type WorktreeCatalogObservation,
   type WorktreeCatalogFlightPlan,
@@ -12,7 +13,7 @@ import {
   type WorktreeCatalogRead,
   type WorktreeAdminProbeResult
 } from './repo-worktree-catalog-observation'
-export { onWorktreeCatalogHeadsPatched } from './repo-worktree-catalog-observation'
+export { onWorktreeCatalogHeadsPatched }
 import {
   getLocalWorktreeScanGeneration,
   isLocalWorktreeScanGenerationCurrent,
@@ -21,7 +22,6 @@ import {
 } from './local-worktree-scan-generation'
 import { isLiveWorktreeCatalogRoute } from './repo-worktree-catalog-route'
 import {
-  type WorktreeCatalogPublication,
   acceptable,
   createDelayedFlight,
   isReusableFailure,
@@ -40,13 +40,16 @@ type Flight = {
   cancelDelay?: () => void
 }
 
-type Entry = WorktreeCatalogPublication & {
+type Entry = {
   repoId: string
   hostId: string
   repoPath: string
   runtimeKey: string
+  revision: number
   retired: boolean
   nextFlightAt: number
+  success: WorktreeCatalogObservation | null
+  failure: WorktreeCatalogObservation | null
   flight: Flight | null
 }
 
@@ -81,7 +84,13 @@ export function forgetWorktreeCatalogForRepo(repoId: string): void {
 }
 
 function isLive(entry: Entry): boolean {
-  return !entry.retired && isLiveWorktreeCatalogRoute(entry.repoId, entry.hostId, entry)
+  return (
+    !entry.retired &&
+    isLiveWorktreeCatalogRoute(entry.repoId, entry.hostId, {
+      repoPath: entry.repoPath,
+      runtimeKey: entry.runtimeKey
+    })
+  )
 }
 
 /** The owner for a live route; only a live route may create it or retire the repo's other routes. */
@@ -294,15 +303,6 @@ export function invalidateWorktreeCatalogForRepo(repoId: string): void {
   for (const entry of entries.values()) {
     if (entry.repoId === repoId) {
       entry.revision += 1
-    }
-  }
-}
-
-/** Only an actual client refresh can cover a pending rescan. Silent invalidations do not. */
-export function markWorktreeCatalogRefreshAnnounced(repoId: string): void {
-  for (const entry of entries.values()) {
-    if (entry.repoId === repoId && entry.success && entry.success.revision !== entry.revision) {
-      entry.announcedRevision = entry.revision
     }
   }
 }

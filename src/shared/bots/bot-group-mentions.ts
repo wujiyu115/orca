@@ -21,12 +21,8 @@ export type BotGroupMention = {
 const EVERYONE = '@everyone'
 const MENTION_START = /(^|[^\p{L}\p{N}_.@])@/gu
 const MENTION_END = /^(?:$|[\s,:;!?)]|\.(?:\s|$))/u
-// Full-width `，、：！？`, escaped: the orcad bundle must stay ASCII.
-const LEADING_GAP = /^[\s,:!?\uFF0C\u3001\uFF1A\uFF01\uFF1F]*$/u
-// CJK runs the next word, or full-width punctuation (`，、。：；！？）`), straight onto a name.
-const GLUED_END =
-  /^[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}\uFF0C\u3001\u3002\uFF1A\uFF1B\uFF01\uFF1F\uFF09]/u
-// A reply's `@Name` ends wherever no word character follows, or at glued CJK as in messages.
+const LEADING_GAP = /^[\s,:!?]*$/u
+// A member's reply addresses `@Name` wherever the name is not run into more word characters.
 const REPLY_MENTION_END = /^(?![\p{L}\p{N}_])/u
 const QUOTED_ROOM_HISTORY = /<quoted_room_history>[\s\S]*?(?:<\/quoted_room_history>|(?![\s\S]))/gu
 // A parsed reply's code and block quotes come blanked already; its quoted strings stay data.
@@ -44,14 +40,6 @@ const withFileReferences = (unaddressed: RegExp) =>
 const UNADDRESSED_TEXT = withFileReferences(UNADDRESSED_PROSE)
 const UNADDRESSED_REPLY = withFileReferences(QUOTED_STRINGS)
 const blank = (span: string) => ' '.repeat(span.length)
-
-// One reused list per `@`: a longer name resets it, a tie appends.
-function putCandidate(list: string[] | undefined, id: string, reset: boolean): string[] {
-  const candidates = list ?? []
-  candidates.length = reset ? 0 : candidates.length
-  candidates.push(id)
-  return candidates
-}
 
 /** Every `@` in `text` that could address someone: the longest member name it spells, `@everyone`,
  *  or `none` with the unmatched `@word`. Send, draft and display all read mentions through this. */
@@ -71,45 +59,26 @@ export function botGroupMentions(
     }
     const rest = text.slice(start)
     const leading: boolean = leadingEnd !== null && LEADING_GAP.test(text.slice(leadingEnd, start))
-    // A separator (`nameEnd`) ends any name spelled here; a glued end only the longest (`@Sage봇x`).
-    let longestSpelled = 0
-    let strongLength = -1
-    let gluedLength = -1
-    let strong: string[] | undefined, glued: string[] | undefined
-    for (const bot of members) {
-      const { length } = bot.name
-      if (rest.slice(1, 1 + length).toLocaleLowerCase() !== bot.name.toLocaleLowerCase()) {
-        continue
-      }
-      longestSpelled = Math.max(longestSpelled, length)
-      const after = rest.slice(1 + length)
-      // A shorter separated name falls through but is shorter than `longestSpelled` too.
-      if (nameEnd.test(after) && length >= strongLength) {
-        strong = putCandidate(strong, bot.id, length > strongLength)
-        strongLength = length
-      } else if (length >= longestSpelled && GLUED_END.test(after)) {
-        glued = putCandidate(glued, bot.id, length > gluedLength)
-        gluedLength = length
-      }
-    }
-    const best = gluedLength === longestSpelled ? glued : strong
-    const longest = gluedLength === longestSpelled ? gluedLength : strongLength
-    const broadcast =
-      /^@everyone/iu.test(rest) &&
-      (nameEnd.test(rest.slice(EVERYONE.length)) ||
-        (EVERYONE.length - 1 >= longestSpelled && GLUED_END.test(rest.slice(EVERYONE.length))))
+    const named = members.filter(
+      (bot) =>
+        rest.slice(1, 1 + bot.name.length).toLocaleLowerCase() === bot.name.toLocaleLowerCase() &&
+        nameEnd.test(rest.slice(1 + bot.name.length))
+    )
+    const longest = Math.max(0, ...named.map((bot) => bot.name.length))
+    const best = named.filter((bot) => bot.name.length === longest)
+    const broadcast = /^@everyone/iu.test(rest) && nameEnd.test(rest.slice(EVERYONE.length))
     // A member name spelled here (`Everyone Helper`) wins; one named exactly `Everyone` is ambiguous.
     const clash = broadcast && longest === EVERYONE.length - 1
     const mention: BotGroupMention =
-      broadcast && best === undefined
+      broadcast && best.length === 0
         ? { start, end: start + EVERYONE.length, leading, match: 'everyone', ids: everyone }
-        : best !== undefined
+        : best.length > 0
           ? {
               start,
               end: start + 1 + longest,
               leading,
               match: best.length > 1 || clash ? 'ambiguous' : 'member',
-              ids: best
+              ids: best.map((bot) => bot.id)
             }
           : {
               start,

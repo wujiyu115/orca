@@ -30,7 +30,7 @@ export type WslMoveBrowserCookieCopyDependencies = {
    * False until a partition may be opened (after the pending cookie import replay) and an app
    * window exists, so destroying the copy's hidden windows never closes the last one.
    */
-  sessionsReady: () => boolean | Promise<boolean>
+  sessionsReady: () => boolean
   orcaProfileId: () => string | null
   listEnvironments: () =>
     | readonly KnownRuntimeEnvironment[]
@@ -103,7 +103,7 @@ export async function runWslMoveBrowserCookieCopy(
   dependencies: WslMoveBrowserCookieCopyDependencies,
   context: Pick<WslMoveDesktopRewriteContext, 'cutover'>
 ): Promise<string[]> {
-  if (!(await dependencies.sessionsReady())) {
+  if (!dependencies.sessionsReady()) {
     // No ledger entry: the pass after the first window shows retries it.
     throw new Error('wsl_move_browser_sessions_not_ready')
   }

@@ -19,7 +19,6 @@ import { createPtySubprocess } from '../pty-subprocess/pty-subprocess'
 import * as terminal from '../terminal-host/terminal-host-handover'
 import { DaemonServer } from '../server/daemon-server'
 import { DaemonProtocolError } from '../protocol/daemon-errors'
-import { RUST_PTY_HANDOVER_PROTOCOL_VERSION } from '../protocol/daemon-protocol-version'
 import { DaemonClient } from '../transport/client/daemon-client'
 import * as rustDaemonTelemetry from '../../telemetry/rust-native-daemon-telemetry'
 import {
@@ -211,11 +210,9 @@ describe.skipIf(process.platform === 'win32')(
       tempDirs.push(dir)
       configureDetachedRustPtyHost(dir)
 
-      const handoverV = RUST_PTY_HANDOVER_PROTOCOL_VERSION
-      const nextV = RUST_PTY_HANDOVER_PROTOCOL_VERSION + 1
-      const sock69 = join(dir, `daemon-v${handoverV}.sock`)
-      const tok69 = join(dir, `daemon-v${handoverV}.token`)
-      const pid69 = join(dir, `daemon-v${handoverV}.pid`)
+      const sock69 = join(dir, 'daemon-v69.sock')
+      const tok69 = join(dir, 'daemon-v69.token')
+      const pid69 = join(dir, 'daemon-v69.pid')
       await writeFile(pid69, JSON.stringify({ pid: process.pid }))
 
       const startTestDaemon = async (
@@ -234,11 +231,11 @@ describe.skipIf(process.platform === 'win32')(
         return server
       }
 
-      const daemonA = await startTestDaemon(sock69, tok69, handoverV)
+      const daemonA = await startTestDaemon(sock69, tok69, 69)
       const clientA = new DaemonClient({
         socketPath: sock69,
         tokenPath: tok69,
-        protocolVersion: handoverV
+        protocolVersion: 69
       })
       await clientA.ensureConnectedWithin(3_000)
 
@@ -287,7 +284,7 @@ describe.skipIf(process.platform === 'win32')(
       const blockedUpdater = new DaemonClient({
         socketPath: sock69,
         tokenPath: tok69,
-        protocolVersion: handoverV
+        protocolVersion: 69
       })
       await blockedUpdater.ensureConnectedWithin(3_000)
       const blockedExport = await blockedUpdater.request<{ ok: boolean; reason?: string }>(
@@ -304,7 +301,7 @@ describe.skipIf(process.platform === 'win32')(
       const abandonedUpdater = new DaemonClient({
         socketPath: sock69,
         tokenPath: tok69,
-        protocolVersion: handoverV
+        protocolVersion: 69
       })
       await abandonedUpdater.ensureConnectedWithin(3_000)
       const prepare = terminal.exportTerminalHostHandover
@@ -366,7 +363,7 @@ describe.skipIf(process.platform === 'win32')(
       const clientA2 = new DaemonClient({
         socketPath: sock69,
         tokenPath: tok69,
-        protocolVersion: handoverV
+        protocolVersion: 69
       })
       let outputA2 = ''
       try {
@@ -420,10 +417,10 @@ describe.skipIf(process.platform === 'win32')(
         socketPath: sock69,
         tokenPath: tok69,
         pidPath: pid69,
-        protocolVersion: handoverV,
+        protocolVersion: 69,
         launchStaged: async (stagingSocket, stagingToken) => {
           launchStagedCalls += 1
-          staged.server = await startTestDaemon(stagingSocket, stagingToken, handoverV)
+          staged.server = await startTestDaemon(stagingSocket, stagingToken, 69)
           return {
             socketPath: stagingSocket,
             tokenPath: stagingToken,
@@ -441,20 +438,15 @@ describe.skipIf(process.platform === 'win32')(
       expect(daemonA.host.listSessions()).toHaveLength(0)
 
       // 2) Cross-protocol handover: chains from rebound Daemon B (v69) -> Daemon C (v70).
-      const sock70 = join(dir, `daemon-v${nextV}.sock`)
-      const tok70 = join(dir, `daemon-v${nextV}.token`)
-      const daemonC = await startTestDaemon(sock70, tok70, nextV)
+      const sock70 = join(dir, 'daemon-v70.sock')
+      const tok70 = join(dir, 'daemon-v70.token')
+      const daemonC = await startTestDaemon(sock70, tok70, 70)
 
       let inherited = false
       const migrated = await tryCrossProtocolDaemonHandover({
-        legacy: {
-          protocolVersion: handoverV,
-          socketPath: sock69,
-          tokenPath: tok69,
-          pidPath: pid69
-        },
+        legacy: { protocolVersion: 69, socketPath: sock69, tokenPath: tok69, pidPath: pid69 },
         current: {
-          protocolVersion: nextV,
+          protocolVersion: 70,
           socketPath: sock70,
           tokenPath: tok70,
           onInheritedSessions: () => {
@@ -468,7 +460,7 @@ describe.skipIf(process.platform === 'win32')(
       const clientC = new DaemonClient({
         socketPath: sock70,
         tokenPath: tok70,
-        protocolVersion: nextV
+        protocolVersion: 70
       })
       await clientC.ensureConnectedWithin(3_000)
       let outputC = ''
@@ -534,24 +526,22 @@ describe.skipIf(process.platform === 'win32')(
         expect(await fallback?.ping(3_000)).toBe(true)
 
         // Pre-check RPC must decline cross-protocol handover without exporting when private host has a live session.
-        const handoverV = RUST_PTY_HANDOVER_PROTOCOL_VERSION
-        const nextV = RUST_PTY_HANDOVER_PROTOCOL_VERSION + 1
-        const sock69 = join(dir, `daemon-v${handoverV}.sock`)
-        const tok69 = join(dir, `daemon-v${handoverV}.token`)
-        const pid69 = join(dir, `daemon-v${handoverV}.pid`)
+        const sock69 = join(dir, 'daemon-v69.sock')
+        const tok69 = join(dir, 'daemon-v69.token')
+        const pid69 = join(dir, 'daemon-v69.pid')
         await writeFile(pid69, JSON.stringify({ pid: process.pid }))
-        const sock70 = join(dir, `daemon-v${nextV}.sock`)
-        const tok70 = join(dir, `daemon-v${nextV}.token`)
+        const sock70 = join(dir, 'daemon-v70.sock')
+        const tok70 = join(dir, 'daemon-v70.token')
         const legacy = new DaemonServer({
           socketPath: sock69,
           tokenPath: tok69,
-          protocolVersion: handoverV,
+          protocolVersion: 69,
           spawnSubprocess: (opts) => createPtySubprocess(opts)
         })
         const current = new DaemonServer({
           socketPath: sock70,
           tokenPath: tok70,
-          protocolVersion: nextV,
+          protocolVersion: 70,
           spawnSubprocess: (opts) => createPtySubprocess(opts)
         })
         await legacy.start()
@@ -559,7 +549,7 @@ describe.skipIf(process.platform === 'win32')(
         const curClient = new DaemonClient({
           socketPath: sock70,
           tokenPath: tok70,
-          protocolVersion: nextV
+          protocolVersion: 70
         })
         const trackSpy = vi.spyOn(rustDaemonTelemetry, 'trackRustNativeDaemonLaunch')
         try {
@@ -580,12 +570,12 @@ describe.skipIf(process.platform === 'win32')(
           try {
             const migrated = await tryCrossProtocolDaemonHandover({
               legacy: {
-                protocolVersion: handoverV,
+                protocolVersion: 69,
                 socketPath: sock69,
                 tokenPath: tok69,
                 pidPath: pid69
               },
-              current: { protocolVersion: nextV, socketPath: sock70, tokenPath: tok70 }
+              current: { protocolVersion: 70, socketPath: sock70, tokenPath: tok70 }
             })
             expect(migrated).toBe('skipped')
             expect(reqSpy.mock.calls.some(([type]) => type === 'canImportHandover')).toBe(true)
@@ -601,7 +591,7 @@ describe.skipIf(process.platform === 'win32')(
           const legacy2 = new DaemonServer({
             socketPath: sock69Legacy,
             tokenPath: tok69Legacy,
-            protocolVersion: handoverV,
+            protocolVersion: 69,
             spawnSubprocess: (opts) => createPtySubprocess(opts)
           })
           await legacy2.start()
@@ -634,12 +624,12 @@ describe.skipIf(process.platform === 'win32')(
           try {
             const migrated = await tryCrossProtocolDaemonHandover({
               legacy: {
-                protocolVersion: handoverV,
+                protocolVersion: 69,
                 socketPath: sock69Legacy,
                 tokenPath: tok69Legacy,
                 pidPath: pid69
               },
-              current: { protocolVersion: nextV, socketPath: sock70, tokenPath: tok70 }
+              current: { protocolVersion: 70, socketPath: sock70, tokenPath: tok70 }
             })
             expect(migrated).toBe('skipped')
             expect(

@@ -123,11 +123,7 @@ it('preserves settled turn summary identity and skips settled row re-renders acr
   const previousRowProps = new Map<string, MobileNativeChatRowContentProps>()
   for (const uid of settledUserIds) {
     const props = rowPropsFor(latest!, uid)
-    expect(props.turnSummary).toEqual({
-      clauses: [{ category: 'unknown', count: 10 }],
-      failed: 0,
-      workers: 0
-    })
+    expect(props.turnSummary).toEqual({ clauses: [{ category: 'unknown', count: 10 }], failed: 0 })
     previousSummaries.set(uid, props.turnSummary)
     previousRowProps.set(uid, props)
   }
@@ -173,10 +169,6 @@ it('reuses per-turn summary objects across calls when a 100-tool-row turn is unc
     [...turnKeys, 'u1']
   )
 
-  expect(first.get('u0')).toEqual({
-    clauses: [{ category: 'unknown', count: 100 }],
-    failed: 0,
-    workers: 0
-  })
+  expect(first.get('u0')).toEqual({ clauses: [{ category: 'unknown', count: 100 }], failed: 0 })
   expect(second.get('u0')).toBe(first.get('u0'))
 })

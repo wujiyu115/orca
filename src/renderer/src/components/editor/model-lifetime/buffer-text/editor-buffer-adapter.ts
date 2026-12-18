@@ -9,7 +9,7 @@ import {
   editorModelSiblingTabs,
   editorTabModelUri,
   isCodeViewTab
-} from '../../save/queue/editor-code-view-tab'
+} from '../../save/queue/editor-save-disk-precondition'
 import {
   getOpenFilesForExternalFileChange,
   type EditorPathMutationTarget

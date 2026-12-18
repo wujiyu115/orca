@@ -1,7 +1,6 @@
 mod process_inspect;
 mod pty_session;
 mod server;
-mod startup_vt_filter;
 #[cfg(unix)]
 mod unix_pty;
 mod windows_conpty;

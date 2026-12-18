@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { ArrowLeft, ChevronDown } from 'lucide-react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { uiNumberFormat } from '@/i18n/ui-intl-formatters'
@@ -6,7 +6,7 @@ import { Button } from '../../ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select'
 import { PluginListGroup } from '../list/PluginListGroup'
 import type { usePluginCatalog } from '../state/use-plugin-catalog'
-import { scrollingAncestor, PAGE_SIZE, type usePluginBrowseList } from './use-plugin-browse-list'
+import { scrollingAncestor, type usePluginBrowseList } from './use-plugin-browse-list'
 import {
   CatalogCard,
   CatalogNotice,
@@ -58,17 +58,7 @@ export function PluginBrowseAll({
   cardHandlers: CatalogCardHandlers
   openSources: () => void
 }): React.JSX.Element {
-  const { title, rows, sort, setSort, ref, listKey, recallLoaded, rememberLoaded } = browse
-  const [page, setPage] = useState(recallLoaded)
-  if (page.listKey !== listKey) {
-    setPage({ listKey, shown: PAGE_SIZE })
-  }
-  const shown = page.listKey === listKey ? page.shown : PAGE_SIZE
-  const more = useCallback(() => {
-    const next = { listKey, shown: shown + PAGE_SIZE }
-    rememberLoaded(next)
-    setPage(next)
-  }, [listKey, shown, rememberLoaded])
+  const { title, rows, shown, more, sort, setSort, ref } = browse
   const t = useTranslate()
   const intlLocale = useIntlLocale()
   const failed = catalog.error && catalog.sources.length === 0
@@ -109,7 +99,7 @@ export function PluginBrowseAll({
         layout="compact"
         title={title}
         leading={
-          browse.highlight ? (
+          browse.onlyNew ? (
             <Button
               variant="outline"
               size="xs"

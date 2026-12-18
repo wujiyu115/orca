@@ -1,24 +1,19 @@
-import { useEffect, useImperativeHandle, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { cn } from '@/lib/class-names'
 import { LoadingSpinner } from './LoadingSpinner'
 
 export function DelayedLoadingStatus({
   label,
-  delayMs = 200,
-  showNowRef,
   className
 }: {
   label: string
-  delayMs?: number
-  showNowRef?: React.Ref<() => void>
   className?: string
 }): React.JSX.Element {
   const [visible, setVisible] = useState(false)
-  useImperativeHandle(showNowRef, () => () => setVisible(true), [])
   useEffect(() => {
-    const timer = setTimeout(() => setVisible(true), delayMs)
+    const timer = setTimeout(() => setVisible(true), 200)
     return () => clearTimeout(timer)
-  }, [delayMs])
+  }, [])
 
   // Assistive technology needs the live region to exist before its text changes.
   return (

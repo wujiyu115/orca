@@ -27,10 +27,7 @@ export type NativeChatLinkActions = {
   closeLinkActions: (dismissed?: LinkActionRequest) => void
 }
 
-export type NativeChatWebLinkSource = Pick<
-  NativeChatFileLinkContext,
-  'worktreeId' | 'sourceTabId' | 'openWebInOwnerWindow'
->
+export type NativeChatWebLinkSource = Pick<NativeChatFileLinkContext, 'worktreeId' | 'sourceTabId'>
 
 /** Where a web link opens from, when it should not open from the transcript's own context. */
 export type NativeChatWebLinkSourceResolver = (state: AppState) => NativeChatWebLinkSource | null
@@ -106,7 +103,6 @@ export function useNativeChatLinkClick(
       handleNativeChatWebLink(event, route.url, {
         worktreeId: source.worktreeId,
         sourceTabId: source.sourceTabId,
-        openWebInOwnerWindow: source.openWebInOwnerWindow,
         ...resolveNativeChatHttpLinkRouting(state, source.worktreeId, route.url),
         actionsEnabled: plainClickBehavior === 'actions',
         plainClickBehavior,

@@ -12,10 +12,7 @@ import {
 } from '../presentation/plugin-install-count'
 import { usePluginRollbackVersion } from '../state/use-plugin-rollback-version'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
-import {
-  pluginRepositoryHostName,
-  pluginRepositoryPageUrl
-} from '../../../../../shared/plugins/catalog/plugin-repository-link'
+import { pluginRepositoryPageUrl } from '../../../../../shared/plugins/catalog/plugin-repository-link'
 import type { PluginAuthor } from '../presentation/plugin-author'
 import {
   pluginAuthorGithubUrl,
@@ -173,7 +170,7 @@ export function PluginDetailInfo({
               label={t(
                 'auto.components.settings.PluginDetailInfo.readme',
                 'Read the README on {{value0}}',
-                { value0: readme ? pluginRepositoryHostName(readme) : 'GitHub' }
+                { value0: readme?.startsWith('https://gitlab.com/') ? 'GitLab' : 'GitHub' }
               )}
             />
           </div>

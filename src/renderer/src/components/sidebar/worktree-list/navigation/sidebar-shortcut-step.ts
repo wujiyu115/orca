@@ -6,13 +6,14 @@ import {
   getWorktreeExecutionHostId,
   type ExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
+import { PROJECTS_SECTION_GROUP_KEY } from '../../../../../../shared/sidebar-list/sections/group-keys'
 import { readBotsKeyboardCycleEntries } from './bots-keyboard-cycle-entries'
 import {
   getSidebarCycleStopIdentity,
   resolveCycledSidebarStop,
   type SidebarCycleStop
 } from './sidebar-section-keyboard-cycle'
-import { selectSidebarProjectsShown } from './sidebar-keyboard-cycle-state'
+import { selectSidebarBotsShown } from './sidebar-keyboard-cycle-state'
 import type { resolveCycledWorkspaceRow } from './worktree-keyboard-cycle'
 import type { RenderedWorkspaceRow } from './worktree-sidebar-row-preference'
 
@@ -60,7 +61,10 @@ function resolveSidebarStop(
     ...args,
     botsEntries: args.withBots ? readBotsKeyboardCycleEntries() : [],
     botsFirst: !state.sidebarProjectsFirst,
-    projectsShown: selectSidebarProjectsShown(state),
+    // From the store, not the lazy Bots section: a fold must hold before that section first mounts.
+    projectsShown: !(
+      selectSidebarBotsShown(state) && state.collapsedGroups.has(PROJECTS_SECTION_GROUP_KEY)
+    ),
     skipIdentities
   })
 }

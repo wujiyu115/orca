@@ -102,8 +102,7 @@ const PromptOption = z.object({
   label: z.string(),
   description: z.string().optional(),
   preview: z.string().optional(),
-  intent: z.enum(AGENT_JOURNAL_PROMPT_INTENTS).optional(),
-  sessionOnly: z.literal(true).optional()
+  intent: z.enum(AGENT_JOURNAL_PROMPT_INTENTS).optional()
 })
 
 const Question = z.object({

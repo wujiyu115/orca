@@ -280,14 +280,13 @@ function patchSubmissionPayload(
   }
 }
 
-it.each<[string, string, boolean?]>([
+it.each([
   ['different reply', 'Second reply.'],
-  ['identical reply', 'One reply.'],
-  ['identical reply with thread error status', 'One reply.', true]
+  ['identical reply', 'One reply.']
 ])(
   'detects an outside rewind of a later same-text turn after an accepted read-together steer (%s)',
-  async (label, laterReply, withErrorStatus) => {
-    const sessionId = `session-answered-steer-rewind-${label}`
+  async (_, laterReply) => {
+    const sessionId = `session-answered-steer-rewind-${laterReply}`
     const harness = await setupHarness(sessionId)
     const live = await harness.openForWrite()
     const first = await seedCompletedNativeTurn(live, {
@@ -342,18 +341,6 @@ it.each<[string, string, boolean?]>([
       dispatchState: 'accepted',
       answeredInTurn: { turnItemId: groupTurn.itemId, via: 'steer' }
     })
-    if (withErrorStatus) {
-      await live.appendItem(
-        {
-          provider: 'legacy',
-          agent: 'antigravity',
-          sessionId,
-          recordId: `item:p:${PROVIDER_SESSION_ID}:err:msg-3`
-        },
-        { kind: 'status', text: 'Antigravity exited.', tone: 'error' },
-        { fence: 1, turnScope: AGENT_JOURNAL_THREAD_SCOPE }
-      )
-    }
 
     await admitUserSubmission(live, sessionId, 'msg-4', 'Again', AGENT_JOURNAL_THREAD_SCOPE)
     const laterTurnId = `p:${PROVIDER_SESSION_ID}:prompt:msg-4`

@@ -342,5 +342,3 @@ export function useBotOwnChatTree(bot: Bot | null): BotChatTree {
   )
   return own.chats === tree.chats ? tree : { ...tree, ...own }
 }
-
-export const readBotChats = (bot: Bot) => chatTreeRead.snapshot(botRefKey(bot))?.chats ?? []

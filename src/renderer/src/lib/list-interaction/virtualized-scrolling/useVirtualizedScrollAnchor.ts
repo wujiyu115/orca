@@ -9,8 +9,7 @@ import {
 import type { Virtualizer } from '@tanstack/react-virtual'
 import {
   findVirtualizedDomScrollAnchor,
-  getVirtualizedScrollAnchorForOffset,
-  type ScrollAnchorItemRect
+  getVirtualizedScrollAnchorForOffset
 } from './virtualized-scroll-anchor-recording'
 import { createVirtualizedScrollAnchorListener } from './virtualized-scroll-anchor-listener'
 import { runVirtualizedScrollAnchorRestore } from './virtualized-scroll-anchor-restore'
@@ -33,7 +32,6 @@ type UseVirtualizedScrollAnchorOptions<
 > = {
   anchorRef: MutableRefObject<VirtualizedScrollAnchor>
   getItemElementKey?: (element: TItemElement) => string | null
-  getItemElementRect?: (element: TItemElement) => ScrollAnchorItemRect
   getRowKey: (row: TRow) => string
   hasDirectScrollInput?: () => boolean
   itemElementSelector?: string
@@ -64,7 +62,6 @@ export function useVirtualizedScrollAnchor<
 >({
   anchorRef,
   getItemElementKey,
-  getItemElementRect,
   getRowKey,
   hasDirectScrollInput,
   itemElementSelector,
@@ -115,7 +112,6 @@ export function useVirtualizedScrollAnchor<
       if (scrollElement && itemElementSelector && getItemElementKey) {
         const domAnchor = findVirtualizedDomScrollAnchor<TItemElement>({
           getItemElementKey,
-          getItemElementRect,
           itemElementSelector,
           rowIndexByKey,
           scrollElement
@@ -136,7 +132,6 @@ export function useVirtualizedScrollAnchor<
     [
       anchorRef,
       getItemElementKey,
-      getItemElementRect,
       getRowKey,
       itemElementSelector,
       rowIndexByKey,
@@ -299,7 +294,6 @@ export function useVirtualizedScrollAnchor<
       anchor,
       el,
       getItemElementKey,
-      getItemElementRect,
       itemElementSelector,
       pendingRestoreRef,
       programmaticScrollMarks: programmaticScrollMarksRef.current,
@@ -312,7 +306,6 @@ export function useVirtualizedScrollAnchor<
   }, [
     anchorRef,
     getItemElementKey,
-    getItemElementRect,
     itemElementSelector,
     recordScrollAnchor,
     rekeyedRowKeys,

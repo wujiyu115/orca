@@ -20,31 +20,6 @@ function belongsToFieldOrDialog(target: EventTarget | null): boolean {
   )
 }
 
-function rowNames(group: string | undefined): HTMLButtonElement[] {
-  const scope = group ? `[data-plugin-group="${group}"] ` : ''
-  return Array.from(document.querySelectorAll<HTMLButtonElement>(`${scope}[data-plugin-row-name]`))
-}
-
-function isVisible(element: HTMLElement): boolean {
-  return element.getClientRects().length > 0
-}
-
-function visibleRowNear(
-  group: string | undefined,
-  neighbors: readonly (string | undefined)[] = []
-): HTMLButtonElement | undefined {
-  const rows = rowNames(group)
-  for (const key of neighbors) {
-    const row =
-      key &&
-      rows.find((name) => name.closest<HTMLElement>('[data-plugin-key]')?.dataset.pluginKey === key)
-    if (row && isVisible(row)) {
-      return row
-    }
-  }
-  return rows.find(isVisible)
-}
-
 export type PluginPageNavigation = {
   openKey: string | null
   previousKey: string | null
@@ -66,7 +41,6 @@ export function usePluginPageNavigation(
   const historyRef = useRef(history)
   const openKey = history.at(-1) ?? null
   const originGroup = useRef<string | undefined>(undefined)
-  const neighbors = useRef<(string | undefined)[] | null>(null)
   const [returnKey, setReturnKey] = useState<string | null>(null)
 
   useEffect(() => {
@@ -77,18 +51,13 @@ export function usePluginPageNavigation(
     const names = document.querySelectorAll<HTMLButtonElement>(
       `[data-plugin-key="${CSS.escape(returnKey)}"] [data-plugin-row-name]`
     )
-    const visible = Array.from(names).filter(isVisible)
+    const visible = Array.from(names).filter((name) => name.getClientRects().length > 0)
     const original = visible.find(
       (name) =>
         name.closest<HTMLElement>('[data-plugin-group]')?.dataset.pluginGroup ===
         originGroup.current
     )
-    // Prefer a neighbor so installing a highlight never jumps to its copy far down All plugins.
-    const target =
-      original ??
-      (neighbors.current && visibleRowNear(originGroup.current, neighbors.current)) ??
-      visible.at(0) ??
-      visibleRowNear('browse')
+    const target = original ?? visible[0]
     target?.focus()
     setReturnKey(null)
   }, [openKey, returnKey])
@@ -101,13 +70,6 @@ export function usePluginPageNavigation(
       if (historyRef.current.length === 0) {
         originGroup.current =
           document.activeElement?.closest<HTMLElement>('[data-plugin-group]')?.dataset.pluginGroup
-        const row = document.activeElement?.closest('[data-plugin-key]')
-        neighbors.current = row
-          ? [
-              row.nextElementSibling?.getAttribute('data-plugin-key') ?? undefined,
-              row.previousElementSibling?.getAttribute('data-plugin-key') ?? undefined
-            ]
-          : null
       }
       onNavigate?.(pluginKey)
       historyRef.current = [

@@ -14,7 +14,7 @@ import { fetchKnownSshWorktreesForRepo } from './known-ssh-worktree-fetch'
 import { mergeFetchedWorktrees } from './fetched-worktree-merge'
 import { listingMetadataCoverage } from './workspace-metadata-coverage'
 import { notifyRuntimeScopeForbiddenIfNeeded } from './runtime-scope-forbidden-toast'
-import { createStartupWorktreeBatch, mapReposForWorktreeRefresh } from './worktree-refresh-pool'
+import { mapReposForWorktreeRefresh } from './worktree-refresh-pool'
 import {
   selectDetectedWorktreesByRepo,
   selectWorktreesByRepo
@@ -37,8 +37,6 @@ export function createFetchAllWorktrees(
         })
       : get().repos
     const purgeRemovedWorktrees = get().hasHydratedWorktreePurge || !!options?.visibilityOwnerHostId
-    const waitForStartupBatch =
-      options?.hydrationPurge === 'defer' ? createStartupWorktreeBatch(repos.length) : undefined
     const results = await mapReposForWorktreeRefresh(
       repos,
       async (repo): Promise<WorktreeRefreshResult> => {
@@ -63,8 +61,6 @@ export function createFetchAllWorktrees(
           const refresh = await listDetectedWorktreesForRepoCoalesced(repo.id, {
             executionHostId: hostId,
             repoKind,
-            waitForStartupBatch:
-              requestStartedWorktrees === undefined ? waitForStartupBatch : undefined,
             reuseRecentCompatibilityFailure: true,
             directSshAuthority,
             connectionId: repo.connectionId,

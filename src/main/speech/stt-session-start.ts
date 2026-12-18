@@ -94,8 +94,7 @@ export async function startSttDictation(
       await teardownIdleSttEngine(state)
       session.cloud = new OpenAiTranscriptionSession(
         () => resolveCloudTranscriptionTarget(modelId),
-        engineDictationLanguage(manifest, language),
-        vocabulary
+        engineDictationLanguage(manifest, language)
       )
     }
     throwIfCanceled(state, session)

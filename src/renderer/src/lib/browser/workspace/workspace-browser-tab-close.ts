@@ -43,20 +43,12 @@ export function closeWorkspaceBrowserTab(worktreeId: string, workspaceId: string
     : pageless || workspace?.worktreeId === worktreeId
       ? environmentId
       : null
-  const visibleTabId = tabId ?? workspaceId
-  const isPinned =
-    (state.unifiedTabsByWorktree[worktreeId] ?? []).find(
-      (entry) =>
-        entry.contentType === 'browser' &&
-        (entry.id === visibleTabId || entry.entityId === workspaceId)
-    )?.isPinned === true
   const plan = closeBrowserWorkspaceTabOnHosts({
     state,
     worktreeId,
     workspaceId,
-    visibleTabId,
-    focusedEnvironmentId,
-    ...(isPinned ? { force: true } : {})
+    visibleTabId: tabId ?? workspaceId,
+    focusedEnvironmentId
   })
   // Cleanup closes must preserve workspace selection at both teardown sites.
   const cleanupOptions =

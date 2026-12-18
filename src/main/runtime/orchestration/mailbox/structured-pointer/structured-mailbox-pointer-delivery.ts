@@ -116,7 +116,7 @@ export class OrchestrationStructuredMailboxPointerDelivery<
   receiving(mailboxHandle: string): string | null {
     const id = this.deps.resolveStructuredTarget(mailboxHandle)?.sessionId
     const { host } = this.deps
-    return id && host.currentFence(id) !== null && !host.mailHeld?.(id, mailboxHandle) ? id : null
+    return id && host.currentFence(id) !== null && !host.mailHeld?.(id) ? id : null
   }
 
   /** A pass is handing this mailbox's mail to its chat now: what it sends isn't in the chat's
@@ -181,9 +181,8 @@ export class OrchestrationStructuredMailboxPointerDelivery<
     claimedDeliveryId?: string
   ): QueuedMessageOwed {
     const owed = this.authority.owedNow(sessionId, from, db, claimedDeliveryId)
-    const notice = orchestrationMailNotice(from)
-    const ids = notice?.messages.map(({ messageId }) => messageId) ?? []
-    return ownerAdjustedOwed(owed, this.deps.host, sessionId, ids, db, notice?.mailbox)
+    const ids = orchestrationMailNotice(from)?.messages.map(({ messageId }) => messageId) ?? []
+    return ownerAdjustedOwed(owed, this.deps.host, sessionId, ids, db)
   }
 
   private deliver(mailboxHandle: string, reservedTypes?: ReadonlySet<string>): Promise<void> {
@@ -235,8 +234,7 @@ export class OrchestrationStructuredMailboxPointerDelivery<
                     this.deps.host,
                     sid,
                     ids,
-                    db,
-                    mailboxHandle
+                    db
                   )
               })
             )
@@ -269,7 +267,7 @@ export class OrchestrationStructuredMailboxPointerDelivery<
           db,
           mailboxHandle,
           target,
-          this.deps.host.mailHeld?.(target.sessionId, mailboxHandle) ? [] : resend,
+          this.deps.host.mailHeld?.(target.sessionId) ? [] : resend,
           senderSnapshot
         )) === 'park'
       ) {

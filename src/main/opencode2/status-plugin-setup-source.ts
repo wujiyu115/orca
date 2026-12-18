@@ -71,32 +71,23 @@ async function tuiReportsPaneLifecycle() {
 }
 
 async function setupOpenCode2Status(ctx) {
-  // Shell tools inherit managed-account XDG; restore host roots even when status reporting is skipped.
-  const shellRegistration = await registerManagedDataAccountShellXdgHook(ctx?.shell);
-  const disposeShell = async () => {
-    try { await shellRegistration?.dispose?.(); } catch {}
-  };
+  const noop = async () => {};
   if (isOpenCode2TuiContext(ctx)) {
     reportingOpenCodeMajor = 2;
-    const disposeTui = await setupOpenCode2Tui(ctx);
-    return async () => {
-      try { await disposeTui?.(); } finally { await disposeShell(); }
-    };
+    return setupOpenCode2Tui(ctx);
   }
   let hooks;
   // OpenCode probes varying setup contexts; avoid startup errors when status reporting is unavailable.
   try {
-    if (!ctx || typeof ctx.session?.hook !== "function" || typeof ctx.event?.subscribe !== "function") {
-      return disposeShell;
-    }
+    if (!ctx || typeof ctx.session?.hook !== "function" || typeof ctx.event?.subscribe !== "function") return noop;
     reportingOpenCodeMajor = 2;
-    if (await tuiReportsPaneLifecycle()) return disposeShell;
+    if (await tuiReportsPaneLifecycle()) return noop;
     const controller = new AbortController();
     // Wrap bare OpenCode 2 session records for shared lineage lookup's data.id contract.
     const client = { session: { get: async (input, options) => { const result = await ctx.session.get(input, options); return result && typeof result.id === "string" ? { data: result } : result; } } };
     // Hot reload disposes plugins while turns continue.
     hooks = await OrcaOpenCodeStatusPlugin({ client, sessionsOutliveDispose: true });
-    if (!hooks || typeof hooks.event !== "function") return disposeShell;
+    if (!hooks || typeof hooks.event !== "function") return noop;
     const promptRegistration = await ctx.session.hook("prompt", async (properties) => {
       await hooks.event({ event: { type: "session.next.prompt.admitted", properties } });
     });
@@ -127,12 +118,10 @@ async function setupOpenCode2Status(ctx) {
       } catch {
         // Cleanup failures must not fail plugin unload.
       }
-      await disposeShell();
     };
   } catch {
-    // Keep shell XDG restore even when status reporting setup fails.
     try { await hooks?.dispose?.(); } catch {}
-    return disposeShell;
+    return noop;
   }
 }
 `

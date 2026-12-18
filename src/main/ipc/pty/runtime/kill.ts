@@ -21,7 +21,7 @@ import {
 } from '../../../ssh/legacy-relay/bridge/legacy-relay-bridge-loaded'
 
 // Bounds the wait for an observed exit to reach the runtime record when the caller set no deadline.
-export const OBSERVED_EXIT_RECORD_WAIT_MS = 10_000
+const OBSERVED_EXIT_RECORD_WAIT_MS = 10_000
 
 /** Unproved synthetic exit stays unverifiable; rejected incarnation proof publishes nothing for a same-ID respawn. */
 export function publishSyntheticExit(

@@ -140,9 +140,7 @@ export class CodexAccountService {
 
   async addAccount(target?: CodexAccountAddTarget): Promise<CodexRateLimitAccountsState> {
     this.supersedePendingLogin()
-    return this.serializeMutation(() =>
-      this.registration.add(target, (home) => this.runCodexLogin(home, undefined, target?.copyLink))
-    )
+    return this.serializeMutation(() => this.registration.add(target))
   }
 
   /** Adds a host account, or re-authenticates `accountId`, through a device code opened on another device. */
@@ -288,8 +286,7 @@ export class CodexAccountService {
 
   private async runCodexLogin(
     managedHomePath: string,
-    deviceChannel?: HostAccountSignInChannel,
-    copyLink = false
+    deviceChannel?: HostAccountSignInChannel
   ): Promise<void> {
     // A device flow cancelled while queued must never spawn a login.
     if (deviceChannel?.signal.aborted) {
@@ -319,8 +316,7 @@ export class CodexAccountService {
           cancelThisLogin = cancel
         },
         onAuthUrl: (url) => this.setPendingLoginUrl(url),
-        copyLink,
-        openWslAuthUrl: copyLink ? null : this.openWslLoginUrl,
+        openWslAuthUrl: this.openWslLoginUrl,
         ...(deviceChannel
           ? {
               deviceAuth: {

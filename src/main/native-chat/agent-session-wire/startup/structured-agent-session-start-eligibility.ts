@@ -8,7 +8,6 @@ import {
 import type { AgentSessionRefusalDetailsByCode } from '../../../../shared/agent-session/failures/agent-session-refusal-details'
 import { terminalOwnerRefusalMessage } from '../../../../shared/agent-session/lifecycle/leases/agent-session-legacy-handoff-lease'
 import type { StructuredAgentSessionAttachContext } from '../acquisition/structured-agent-session-attach-context'
-import { effectiveHandoverExecutionOptions } from '../delivery/structured-agent-session-handover-dispatch'
 import type { StructuredAgentSessionResumeOutcome } from './structured-agent-session-agent-start'
 import { hostCanStartRecord } from '../providers/structured-agent-session-provider-support'
 import {
@@ -75,12 +74,8 @@ export async function structuredAgentSessionStartParams(
             'The session lease is not one this host may resume.'
           )
   }
-  const startedSubmission = startedFor
-    ? await context.sessions.get(sessionId)?.journal.reads.submission(startedFor)
-    : undefined
-  // Pre-switch options captured on a targetless send belong to the outgoing harness, not the switched startup.
-  const startupOptions = startedSubmission
-    ? effectiveHandoverExecutionOptions(record, startedSubmission)
+  const startupOptions = startedFor
+    ? (await context.sessions.get(sessionId)?.journal.reads.submission(startedFor))?.options
     : undefined
   return { ok: true, params, ...(startupOptions ? { startupOptions } : {}) }
 }

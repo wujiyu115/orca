@@ -24,8 +24,6 @@ import type { TerminalMcpPaneLaunch } from '../../../mcp-servers/terminal/termin
 import { withSpawnTerminalMcpServers } from '../../../mcp-servers/terminal/terminal-mcp-spawn-step'
 import { planClaudeRootLaunch } from '../../../../shared/agent-launch/permissions/claude-root-bypass-launch'
 import { injectTerminalProjectEnv } from './terminal-project-env'
-import { withClaudeForkResumeFallback } from './claude-fork-resume-fallback'
-import type { PtySpawnIpcArgs } from '../ipc/spawn-types'
 
 type TrustInput = Parameters<typeof applyAgentWorkspaceTrustToSpawn>[0]
 
@@ -44,8 +42,6 @@ export type PtySpawnLaunchOptionsInput = {
     connectionId?: string | null
     shellOverride?: string
     telemetry?: { agent_kind?: unknown }
-    launchConfig?: PtySpawnIpcArgs['launchConfig']
-    resumeProviderSession?: PtySpawnIpcArgs['resumeProviderSession']
   }
   env: Record<string, string> | undefined
   /** Mutated: OpenCode prep may add the keys its launch must drop. */
@@ -131,7 +127,7 @@ export async function assemblePtySpawnLaunchOptions(input: PtySpawnLaunchOptions
   )
   const mcp = await withSpawnTerminalMcpServers(input, {
     launchAgent,
-    command: await withClaudeForkResumeFallback(input, openCodeLaunch.command, launchAgent, shell),
+    command: openCodeLaunch.command,
     env,
     shell,
     connectionId

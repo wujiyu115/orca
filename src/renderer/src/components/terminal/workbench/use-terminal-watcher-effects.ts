@@ -1,4 +1,3 @@
-import { terminalViewMountTabIds } from '../workspace-mounting/terminal-provider-probe-holds'
 import { MountedTerminalWorktrees } from '../workspace-mounting/split-group-mount'
 import { useEffect, useRef } from 'react'
 import { useTerminalStartupActivation } from '../workspace-mounting/use-terminal-startup-activation'
@@ -37,7 +36,6 @@ export function useTerminalWatcherEffects(controller: TerminalColdActivationCont
     anyMountedWorktreeHasLayout,
     backgroundMountRevision,
     backgroundMountTabIdsByWorktreeRef,
-    probeHoldsByWorktreeRef,
     effectiveParkedTerminalWorktreeIds,
     evictionExemptTerminalTabIds,
     getEffectiveLayoutForWorktree,
@@ -200,11 +198,7 @@ export function useTerminalWatcherEffects(controller: TerminalColdActivationCont
             }
           }
         }
-        const restriction = terminalViewMountTabIds(
-          probeHoldsByWorktreeRef.current,
-          backgroundMountTabIdsByWorktreeRef.current,
-          workspaceId
-        )
+        const restriction = backgroundMountTabIdsByWorktreeRef.current.get(workspaceId) ?? null
         const cold = activationDeferredMountTabIdsByWorktreeRef.current.get(workspaceId)
         const held = selectParkedEquivalentMountTabIds(cold, startupTerminalTabHold, workspaceId)
         deferredTabIds = withUnadmittedMountTabIds(held, restriction, tabs)
@@ -257,7 +251,6 @@ export function useTerminalWatcherEffects(controller: TerminalColdActivationCont
     anyMountedWorktreeHasLayout,
     backgroundMountRevision,
     backgroundMountTabIdsByWorktreeRef,
-    probeHoldsByWorktreeRef,
     evictionExemptTerminalTabIds,
     getEffectiveLayoutForWorktree,
     groupsByWorktree,

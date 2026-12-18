@@ -76,7 +76,7 @@ export function invalidateLocalWorktreeMetadataPruneInputsForOwners(
 export function recordLocalWorktreeListingForPruneGate(
   repoId: string,
   worktreePaths: readonly string[]
-): boolean {
+): void {
   const sorted = [...worktreePaths].sort()
   const hash = createHash('sha256')
   hash.update(String(sorted.length))
@@ -87,15 +87,13 @@ export function recordLocalWorktreeListingForPruneGate(
   const fingerprint = hash.digest('base64')
   const previous = listingFingerprintByRepo.get(repoId)
   if (previous === fingerprint) {
-    return false
+    return
   }
   listingFingerprintByRepo.set(repoId, fingerprint)
   // First listings are already due; rearming would duplicate their pass.
-  if (previous === undefined) {
-    return false
+  if (previous !== undefined) {
+    requireLocalWorktreeMetadataPrune(repoId)
   }
-  requireLocalWorktreeMetadataPrune(repoId)
-  return true
 }
 
 export function forgetLocalWorktreeMetadataPruneGate(repoId: string): void {

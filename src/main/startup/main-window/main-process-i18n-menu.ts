@@ -45,7 +45,7 @@ import {
   sendOpenWorktreePalette
 } from './main-window-actions'
 import { logStartupMilestone } from '../diagnostics/startup-diagnostics'
-import { getLoadedBrowserHub } from '../../browser/hub/browser-hub-loader'
+import { browserManager } from '../../browser/guest-lifecycle/manager/browser-manager'
 
 let windowMenuRegistryWired = false
 const focusListenersByWebContentsId = new Map<number, () => void>()
@@ -250,7 +250,7 @@ export async function initializeMainProcessI18nAndMenu(): Promise<void> {
     onOpenWorktreePalette: (targetWindow) =>
       sendOpenWorktreePalette(targetWindow instanceof BrowserWindow ? targetWindow : null),
     toggleFocusedPageDevTools: (focused, window) =>
-      getLoadedBrowserHub()?.browserManager.toggleDevToolsOfFocusedPage(focused, window) ?? false,
+      browserManager.toggleDevToolsOfFocusedPage(focused, window),
     onOpenSetupGuide: (targetWindow) => {
       recordCrashBreadcrumb('setup_guide_opened')
       sendOpenSetupGuide(targetWindow instanceof BrowserWindow ? targetWindow : null)

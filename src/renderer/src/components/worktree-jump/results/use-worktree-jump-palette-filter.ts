@@ -2,14 +2,9 @@ import { useMemo } from 'react'
 import { getProjectGroupingSettings } from '../../../../../shared/project/grouping/project-grouping-settings'
 import { buildSidebarHostOptions } from '@/components/sidebar/worktree-list/controls/sidebar-host-options'
 import { getProjectGroupExecutionHostIdForRows } from '../../../../../shared/sidebar-list/hosts/host-filtering'
-import {
-  buildPaletteFilterModel,
-  buildPaletteSettingsFilterIndex
-} from '@/components/cmd-j/palette-filter-options'
+import { buildPaletteFilterModel } from '@/components/cmd-j/palette-filter-options'
 import {
   buildPaletteFilterPredicate,
-  buildPaletteSettingsFilterPredicate,
-  expandPaletteFilterHostIds,
   isPaletteFilterActive,
   paletteFilterForResolvedSelection,
   resolvePaletteFilterSelection
@@ -112,27 +107,6 @@ export function useWorktreeJumpPaletteFilter({
     () => buildPaletteFilterPredicate(filter, filterModel),
     [filter, filterModel]
   )
-  const settingsFilterIndex = useMemo(
-    () => buildPaletteSettingsFilterIndex({ repos, projectHostSetups, defaultHostId }),
-    [defaultHostId, projectHostSetups, repos]
-  )
-  // Why a joined key: host options rebuild on every workspace activity stamp, which must not
-  // re-filter and re-rank Settings. Host ids hold no line breaks.
-  const settingsHostIdsKey = expandPaletteFilterHostIds(
-    filter.hostIds,
-    filterModel.equivalentHostIdsById
-  ).join('\n')
-  const matchesProjectSettingsRepoId = useMemo(
-    () =>
-      buildPaletteSettingsFilterPredicate(
-        {
-          hostIds: settingsHostIdsKey ? settingsHostIdsKey.split('\n') : [],
-          repoIds: filter.repoIds
-        },
-        settingsFilterIndex
-      ),
-    [filter.repoIds, settingsFilterIndex, settingsHostIdsKey]
-  )
   const groupHostIdByGroupId = useMemo(
     () =>
       new Map(
@@ -155,7 +129,6 @@ export function useWorktreeJumpPaletteFilter({
     filterActive,
     hostFilterActive,
     filterPredicate,
-    matchesProjectSettingsRepoId,
     groupHostIdByGroupId
   }
 }

@@ -30,7 +30,7 @@ import { applySettingsUpdateSideEffects } from './settings-update-side-effects'
 
 export async function handleSettingsSet(
   store: Store,
-  _agentAwakeService: AgentAwakeService | undefined,
+  agentAwakeService: AgentAwakeService | undefined,
   event: { sender: Pick<IpcMainInvokeEvent['sender'], 'id'> },
   args: Partial<GlobalSettings>,
   pendingRailSaves?: Set<Promise<GlobalSettings>>
@@ -202,6 +202,7 @@ export async function handleSettingsSet(
   // Enter side effects synchronously after persisting so proxy request barriers activate before yielding.
   await applySettingsUpdateSideEffects({
     store,
+    agentAwakeService,
     sanitizedArgs,
     before,
     result

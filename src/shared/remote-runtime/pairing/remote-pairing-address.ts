@@ -3,14 +3,7 @@ import type { PairingOffer } from './mobile-relay-pairing-offer'
 import { isPrivateIpv6Address } from '../../network/private-ipv6-address'
 import { isTailnetIPv4Address } from '../../network/tailnet-address'
 
-// `vpn` is 100.64/10: Tailscale's IPv4 range, but Twingate, WARP and carriers use it too.
-export type RemotePairingEndpointKind =
-  | 'loopback'
-  | 'tailscale'
-  | 'vpn'
-  | 'lan'
-  | 'public'
-  | 'custom'
+export type RemotePairingEndpointKind = 'loopback' | 'tailscale' | 'lan' | 'public' | 'custom'
 
 export type ParsedHostAccessLink = {
   pairing: PairingOffer
@@ -90,11 +83,8 @@ export function classifyRemotePairingHostname(hostname: string): RemotePairingEn
     return 'loopback'
   }
   // Why: Tailscale's fd7a:115c:a1e0::/48 is inside fc00::/7, so it has to be matched before the private ranges.
-  if (normalized.startsWith('fd7a:115c:a1e0:')) {
+  if (isTailnetIPv4Address(normalized) || normalized.startsWith('fd7a:115c:a1e0:')) {
     return 'tailscale'
-  }
-  if (isTailnetIPv4Address(normalized)) {
-    return 'vpn'
   }
   if (isPrivateIPv4Address(normalized) || isPrivateIpv6Address(normalized)) {
     return 'lan'

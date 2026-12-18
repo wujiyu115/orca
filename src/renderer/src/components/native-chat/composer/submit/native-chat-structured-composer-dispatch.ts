@@ -69,8 +69,7 @@ export function classifyNativeChatStructuredSubmission(
         transport.threadGoal !== undefined,
         agent,
         transport.optionSnapshot,
-        transport.mcpPanel !== undefined,
-        transport
+        transport.mcpPanel !== undefined
       )
   }
 }

@@ -1,5 +1,3 @@
-import { MobileNativeChatLiveSheetProvider } from './input/live-rail/mobile-native-chat-live-sheet-context'
-import { MobileNativeChatLaunchedTasksProvider } from './transcript/tool-results/mobile-native-chat-launched-tasks'
 import type { ChatAccountSignIn } from '../../accounts/sign-in/use-chat-account-sign-in'
 import { slackPeopleOf } from '../../../../src/shared/connectors/slack-mention-tokens'
 import { MobileQueuedMessageComposerContext } from './input/queued-messages/mobile-queued-message-composer-context'
@@ -13,7 +11,7 @@ import type { MobileNativeChatImageAttachments } from './composer/attachments/us
 import type { MobileNativeChatController } from './mobile-native-chat-controller-contract'
 import { useMobileNativeChatFiles } from './links/use-mobile-native-chat-files'
 import type { MobileNativeChatStructuredComposer } from './composer/commands/mobile-native-chat-structured-composer'
-import { useMobileNativeChatControllerTray } from './composer/menus/use-mobile-native-chat-controller-tray'
+import { useMobileNativeChatComposerTray } from './composer/menus/use-mobile-native-chat-composer-tray'
 import { MobileAgentMessageContext } from './transcript/agent-messages/mobile-agent-message-context'
 import { useMobileNativeChatVisualRenderer } from './visual/MobileNativeChatVisual'
 import { MobileNativeChatVisualContext } from './visual/mobile-native-chat-visual-context'
@@ -32,7 +30,7 @@ import { nativeChatAskRequiresTerminal } from '../../../../src/shared/native-cha
 import { tuiAgentDisplayName } from '../../../../src/shared/agent-launch/catalog/tui-agent-display-names'
 import { MobileNativeChatNoticeContext } from './transcript/notices/mobile-native-chat-notice-context'
 import { useMobileChatCliUpdate } from './transcript/notices/use-mobile-chat-cli-update'
-import { useMobileChatAccountSheets } from './transcript/notices/MobileChatProviderAccountSheet'
+import { useMobileAntigravityChatAccountSheet } from './transcript/notices/MobileAntigravityChatAccountSheet'
 import type { MobileNativeChatImageSource } from './visual/mobile-native-chat-image-preview'
 import type { MobileNativeChatHostOutage } from './status/mobile-native-chat-host-outage'
 import { MobileMarkdownLinksContext } from '../../components/markdown/links/mobile-markdown-links-context'
@@ -142,7 +140,31 @@ export function MobileNativeChatOverlayContent({
   const dockWorkers = controller.nativeChatWorkerDock
   useLayoutEffect(() => senderSource?.updateDock(dockWorkers), [senderSource, dockWorkers])
   useLayoutEffect(() => () => senderSource?.updateDock(), [senderSource])
-  const composerTray = useMobileNativeChatControllerTray(controller, taskList)
+  const queued = controller.nativeChatQueued
+  const composerTray = useMobileNativeChatComposerTray({
+    queued: {
+      cards: queued.cards,
+      onSend: queued.send,
+      sendAll: queued.sendAll,
+      onDelete: queued.delete,
+      onClearAll: queued.clear,
+      clearIds: queued.clearIds,
+      onEdit: queued.edit,
+      editor: queued.editor,
+      onMove: queued.move,
+      pause: queued.pause,
+      onResume: queued.resume,
+      sessionKey: queued.sessionKey,
+      // Hold steering while Stop ends the turn; use the session’s single display-status decision.
+      steerHeld: controller.nativeChatTurnIndicator?.stopping === true,
+      agentWorking: controller.nativeChatTurnActive,
+      steerInterrupts: controller.nativeChatSteerInterrupts
+    },
+    taskList,
+    backgroundTasks: controller.nativeChatBackgroundTasks,
+    workerDock: controller.nativeChatWorkerDock,
+    workerApprovals: controller.nativeChatWorkerApprovals.open
+  })
   const visuals = useMobileNativeChatVisualRenderer(controller.nativeChatVisualSource)
   const replyReveals = useMobileNativeChatReplyReveals(folded, streaming !== null, sendSurfaceId)
   const itemSource = controller.nativeChatItemSource
@@ -201,20 +223,21 @@ export function MobileNativeChatOverlayContent({
   const runInTerminal = useCallback((command: string) => runInTerminalRef.current(command), [])
   const t = useMobileTranslation()
   const continuation = controller.nativeChatInterruptedContinue
-  const usageLimit = controller.nativeChatUsageLimit
-  const host = { hostId, client: imageSource?.client ?? null, connState }
-  const accounts = useMobileChatAccountSheets(agent, host, usageLimit, onOpenAccounts, onToast)
+  const agySheet = useMobileAntigravityChatAccountSheet(
+    controller.nativeChatUsageLimit?.antigravityAccounts,
+    onToast
+  )
   const cliUpdate = useMobileChatCliUpdate({ client: imageSource?.client ?? null, connState })
   const noticeView = useMemo(
     () => ({
       hostName,
       ...(agent ? { agentName: tuiAgentDisplayName(agent) ?? agent } : {}),
       onRunInTerminal: runInTerminal,
-      usageLimit,
+      usageLimit: controller.nativeChatUsageLimit,
       unresolvedFailureRows: controller.nativeChatUnresolvedFailureRows,
-      ...accounts.links,
-      ...(onToast ? { toast: onToast } : {}),
+      ...(onOpenAccounts ? { openAccounts: onOpenAccounts } : {}),
       ...(accountSignIn ? { accountSignIn } : {}),
+      ...(agySheet.open ? { openAntigravityAccounts: agySheet.open } : {}),
       ...(cliUpdate ? { cliUpdate } : {}),
       ...(continuation
         ? {
@@ -235,11 +258,11 @@ export function MobileNativeChatOverlayContent({
       continuation,
       onClearSendError,
       runInTerminal,
-      usageLimit,
+      controller.nativeChatUsageLimit,
       controller.nativeChatUnresolvedFailureRows,
-      accounts.links,
-      onToast,
+      onOpenAccounts,
       accountSignIn,
+      agySheet.open,
       cliUpdate
     ]
   )
@@ -379,12 +402,8 @@ export function MobileNativeChatOverlayContent({
   )
   return (
     <MobileMarkdownSlackPeopleContext.Provider value={slackPeople}>
-      <MobileNativeChatLiveSheetProvider>
-        <MobileNativeChatLaunchedTasksProvider rows={session.messages}>
-          {chat}
-        </MobileNativeChatLaunchedTasksProvider>
-      </MobileNativeChatLiveSheetProvider>
-      {accounts.sheets}
+      {chat}
+      {agySheet.sheet}
     </MobileMarkdownSlackPeopleContext.Provider>
   )
 }

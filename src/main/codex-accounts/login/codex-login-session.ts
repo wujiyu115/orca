@@ -85,7 +85,7 @@ async function runCodexLoginProcess(
       ? {
           command: dependencies.wslCommand,
           args: buildWslCodexLoginArgs(wslInfo.distro, wslInfo.linuxPath, {
-            orcaOpensSignInLink: dependencies.copyLink || openAuthUrl !== null
+            orcaOpensSignInLink: openAuthUrl !== null
           }),
           env: process.env,
           codexCommand: 'codex',
@@ -95,10 +95,7 @@ async function runCodexLoginProcess(
     const child = dependencies.spawn({
       command: spawnConfig.command,
       args: spawnConfig.args,
-      env:
-        dependencies.copyLink && !wslInfo
-          ? { ...spawnConfig.env, BROWSER: 'true' }
-          : spawnConfig.env,
+      env: spawnConfig.env,
       stdio: spawnConfig.interactiveLogin
         ? spawnConfig.interactiveLogin.stdio
         : ['ignore', 'pipe', 'pipe']

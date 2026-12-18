@@ -160,15 +160,9 @@ export abstract class OrcaRuntimeWithCloseStructuredAgentSessionTab extends Orca
   }
 
   // Public so runtime-side page release (lease fencing) can prune a tab whose page is gone.
-  retireRuntimeOwnedBrowserSessionTab(
-    worktreeId: string,
-    browserPageId: string,
-    options?: { skipSavedClose?: boolean }
-  ): boolean {
+  retireRuntimeOwnedBrowserSessionTab(worktreeId: string, browserPageId: string): boolean {
     // A saved tab is a row clients list even before its page starts.
-    const savedTabClosed = options?.skipSavedClose
-      ? false
-      : this.serveBrowserTabs.closed(worktreeId, browserPageId)
+    const savedTabClosed = this.serveBrowserTabs.closed(worktreeId, browserPageId)
     // Retract client-page rows before the snapshot guard; worktree removal may already have dropped the snapshot.
     this.clientHostedBrowserRows.publish(worktreeId)
     this.persistClientHostedBrowserPagesForWorktree(worktreeId)

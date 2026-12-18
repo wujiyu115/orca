@@ -87,12 +87,6 @@ export async function focusWindowByKey(windowKey: string): Promise<boolean> {
   return result.focused === true
 }
 
-let initialOwnershipSync = Promise.resolve()
-
-export function waitForInitialOwnershipSync(): Promise<void> {
-  return initialOwnershipSync
-}
-
 /** Subscribe to main's ownership snapshot pushes and hydrate on boot. */
 export function attachWindowOwnershipClientSync(
   unsubs: (() => void)[],
@@ -100,7 +94,6 @@ export function attachWindowOwnershipClientSync(
 ): void {
   const ownership = typeof window !== 'undefined' ? window.api?.ownership : undefined
   if (!ownership) {
-    initialOwnershipSync = Promise.resolve()
     return
   }
   let disposed = false
@@ -116,7 +109,7 @@ export function attachWindowOwnershipClientSync(
     disposed = true
     stopChanged()
   })
-  initialOwnershipSync = ownership
+  void ownership
     .get()
     .then((snapshot) => {
       if (!disposed && !receivedPush && isValidOwnershipSnapshot(snapshot)) {

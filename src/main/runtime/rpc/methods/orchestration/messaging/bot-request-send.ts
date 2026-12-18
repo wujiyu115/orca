@@ -1,7 +1,7 @@
 /** Stores mail to a bot with Orca's record of the request beside it, after the checks pass. */
 
 import { isBotGroupMemberSession } from '../../../../../../shared/bots/bot-group'
-import { loadGroupMember } from '../../../../../bots/bot-group-runtime-registry'
+import { runtimeBotGroups } from '../../../../../bots/bot-group-runtime'
 import { randomUUID } from 'node:crypto'
 import { runtimeBotChats } from '../../../../../bots/bot-chat-session'
 import {
@@ -147,8 +147,9 @@ async function admitBotRequestMail(
     purpose === 'question' && !args.pairedSender && !args.pairedDevice
       ? acting.dispatchId
       : undefined
-  const room = await loadGroupMember(runtime, acting.sessionId)
-  const groupScope = room && (await room.groups.peerScope(room.sessionId, target.id, acting.turn))
+  const groupScope = isBotGroupMemberSession(acting.sessionId)
+    ? await runtimeBotGroups(runtime).peerScope(acting.sessionId, target.id, acting.turn)
+    : null
   const landsIn = groupRequestChat(groupScope, args, target.name)
   // In a group the request lands in the target's chat in the room: the sending chat when it names itself.
   const landsInOtherChat = groupScope ? landsIn !== acting.sessionId : namesOtherChat
@@ -247,7 +248,7 @@ async function admitBotRequestMail(
     }
     // The bot may have been paused or removed while the Chat was found.
     check(landsInOtherChat)
-    room?.groups.assertPeerScope(groupScope)
+    runtimeBotGroups(runtime).assertPeerScope(groupScope)
     const mail = {
       id: messageId,
       from: args.from,
@@ -270,7 +271,7 @@ async function admitBotRequestMail(
       return blockedReceipt(admission)
     }
     const { message } = admission
-    room?.groups.noteMailed(groupScope?.operationId, target.id)
+    runtimeBotGroups(runtime).noteMailed(groupScope?.operationId, target.id)
     card.write({ messageId: message.id })
     const sent = recordReceiptForPostCommitNudge(
       args.recordMutationReceipt,

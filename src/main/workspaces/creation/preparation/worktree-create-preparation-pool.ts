@@ -7,17 +7,21 @@ import {
   type StartPreparationArgs
 } from './worktree-preparation-admission-intents'
 import { worktreePreparationGit } from '../../../git/worktrees/creation/worktree-create-git-executor'
+import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
-import { prepareWorktreeCreateCheckout } from '../../../git/worktrees/creation/worktree-create-preparation'
+import { posix, win32 } from 'node:path'
+import { isWindowsAbsolutePathLike } from '../../../../shared/file-access/cross-platform-path'
 import {
-  _resetCowTemplatesForTests,
-  discardCowTemplatesForRepo,
-  hasPendingCowTemplateWork
-} from '../../../git/worktrees/creation/worktree-cow-template'
+  WORKTREE_CREATE_PREPARATION_DIRECTORY,
+  createWorktreePreparationLockReason
+} from '../../../../shared/worktree/creation/create-preparation'
+import type { AddWorktreeOptions } from '../../../git/worktrees/worktree-operation-options'
+import { prepareWorktreeCreateCheckout } from '../../../git/worktrees/creation/worktree-create-preparation'
 import { queuePreparedWorktreeTipRefresh } from './worktree-preparation-refresh-queue'
 import { toHostFilesystemPath } from '../../../filesystem/host-tree-removal'
-import { profileStateAccessMachineIdentity } from '../../../persistence/profile-state/access/profile-state-access-identity'
 import { createPreparationActivity } from './worktree-create-preparation-activity'
+import { profileStateAccessMachineIdentity } from '../../../persistence/profile-state/access/profile-state-access-identity'
+import type { PreparationActivity } from './worktree-create-preparation-activity'
 import {
   deferPreparationForClaim,
   hasClaims,
@@ -27,12 +31,7 @@ import {
   type DeferredPreparation,
   type PreparationClaim
 } from './worktree-create-preparation-claim-registry'
-import {
-  allocatePreparationLocation,
-  preparationEntryKey,
-  preparationPathKey,
-  type PreparationEntry
-} from './worktree-create-preparation-claim'
+import { preparationEntryKey, preparationPathKey } from './worktree-create-preparation-claim'
 import {
   startStalePreparationCleanup,
   hasPendingStalePreparationCleanup,
@@ -51,18 +50,31 @@ import {
 import { WorktreePreparationOperation } from '../../../git/worktrees/creation/worktree-preparation-operation'
 import { waitForPromiseWithSignal } from '../../../../shared/concurrency/abort-signal-reason'
 export type { StartPreparationArgs } from './worktree-preparation-admission-intents'
-export type { PreparationEntry } from './worktree-create-preparation-claim'
 export const WORKTREE_CREATE_PREPARATION_LIMIT = 3
+
+export type PreparationEntry = {
+  key: string
+  repoPath: string
+  repoPathKey: string
+  workspaceRoot: string
+  workspaceRootKey: string
+  wslDistro: string
+  baseBranch: string
+  canonicalBase: string
+  preparedPath: string
+  lockReason: string
+  options: AddWorktreeOptions
+  createdAt: number
+  ready: Promise<void>
+  operation: WorktreePreparationOperation
+  checkoutStarted: boolean
+  activity: PreparationActivity
+}
 
 const preparations = new Map<string, PreparationEntry>()
 
 export function hasPendingPreparations(): boolean {
-  return (
-    preparations.size > 0 ||
-    hasClaims() ||
-    hasPendingStalePreparationCleanup() ||
-    hasPendingCowTemplateWork()
-  )
+  return preparations.size > 0 || hasClaims() || hasPendingStalePreparationCleanup()
 }
 
 function discardEntryInBackground(entry: PreparationEntry): Promise<void> {
@@ -85,7 +97,6 @@ export function discardRepoPreparations(repoPathKey: string): void {
       evictEntry(entry)
     }
   }
-  void discardCowTemplatesForRepo(repoPathKey)
 }
 
 export function listPreparations(): PreparationEntry[] {
@@ -112,15 +123,13 @@ export function takePreparation(
     return
   }
   preparations.delete(entry.key)
-  return registerClaim(
-    entry,
-    preparationEntryKey(
-      entry.repoPathKey,
-      entry.workspaceRootKey,
-      requestedCanonicalBase,
-      entry.wslDistro
-    )
+  const requestedKey = preparationEntryKey(
+    entry.repoPathKey,
+    entry.workspaceRootKey,
+    requestedCanonicalBase,
+    entry.wslDistro
   )
+  return registerClaim(entry, requestedKey)
 }
 
 function reusePreparation(
@@ -214,8 +223,8 @@ function startBackgroundPreparation(
     baseBranch,
     canonicalBase,
     options,
-    kind,
-    beforeMaterialization
+    beforeMaterialization,
+    kind
   } = args
   const repoPathKey = preparationPathKey(repoPath)
   const workspaceRootKey = preparationPathKey(workspaceRoot)
@@ -224,10 +233,14 @@ function startBackgroundPreparation(
   if (!canPrepare(args) || preparationCapacityUsed() >= WORKTREE_CREATE_PREPARATION_LIMIT) {
     return Promise.resolve()
   }
-  const { preparationRoot, preparedPath, lockReason } = allocatePreparationLocation(
-    workspaceRoot,
+  const preparationId = `${process.pid}-${randomUUID()}`
+  const lockReason = createWorktreePreparationLockReason(
+    preparationId,
     profileStateAccessMachineIdentity()
   )
+  const paths = isWindowsAbsolutePathLike(workspaceRoot) ? win32 : posix
+  const preparationRoot = paths.join(workspaceRoot, WORKTREE_CREATE_PREPARATION_DIRECTORY)
+  const preparedPath = paths.join(preparationRoot, preparationId)
   const operation = new WorktreePreparationOperation(options, () => {
     if (preparations.get(key) === entry) {
       evictEntry(entry)
@@ -246,7 +259,6 @@ function startBackgroundPreparation(
     preparedPath,
     lockReason,
     options,
-    canPrepare: args.canPrepare,
     createdAt: Date.now(),
     operation,
     checkoutStarted: true,
@@ -273,10 +285,7 @@ function startBackgroundPreparation(
       lockReason,
       { ...options, signal },
       beforeMaterialization,
-      operation,
-      (lockPath) => {
-        entry.lockPath = lockPath
-      }
+      operation
     )
   })
   preparations.set(key, entry)
@@ -298,8 +307,10 @@ export async function _resetPreparationPoolForTests(): Promise<void> {
   resetClaimsForTests()
   await resetStalePreparationCleanupForTests()
   await Promise.all(
-    entries.map((entry) => (entry.operation.controller.abort(), discardPreparationEntry(entry)))
+    entries.map(async (entry) => {
+      entry.operation.controller.abort()
+      await discardPreparationEntry(entry)
+    })
   )
-  await _resetCowTemplatesForTests()
   await resetPendingPreparationDiscardsForTests()
 }

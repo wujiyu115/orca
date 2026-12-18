@@ -6,9 +6,11 @@ import type {
   ClaudeRateLimitAccountsState,
   ClaudeSignInRequest
 } from '../../../shared/agent-accounts/managed-account-types'
-import { claudeStateFileAsync, readClaudeFolderLoginAsync } from './claude-account-folder'
-import { parseWslUncPath } from '../../../shared/file-access/wsl-paths'
-import { isClaudeFolderLoginForAccount } from '../selection/observed-claude-managed-login'
+import {
+  claudeStateFileAsync,
+  isSameClaudeLogin,
+  readClaudeFolderLoginAsync
+} from './claude-account-folder'
 import { claudeGlobalConfigCandidates } from '../../claude/configuration/claude-folder-trust-file'
 import type {
   ClaudeAccountRuntime,
@@ -16,14 +18,8 @@ import type {
   ClaudeAccountStore,
   ClaudeAccountUsage
 } from '../selection/claude-account-selection'
-import type { ClaudeAccountFolder } from '../runtime-auth-service'
 import type { ClaudeCommandConfig } from './claude-command-process'
 import { findDuplicateClaudeAccount } from './claude-duplicate-account'
-import {
-  commitClaudeReauthStagingFolder,
-  createClaudeReauthStagingFolder,
-  removeClaudeReauthStagingFolder
-} from './claude-reauth-staging'
 import { invalidateClaudeLoginRenewalChecks } from '../runtime-auth/claude-login-renewal-due'
 import {
   getClaudeSelectionTargetForAccount,
@@ -36,16 +32,8 @@ export const CLAUDE_SIGN_IN_NOT_FINISHED_MESSAGE =
 const CLAUDE_LOGIN_WITHOUT_ACCOUNT_MESSAGE =
   'Claude login completed, but Orca could not resolve the account email.'
 
-type StagedClaudeReauth = {
-  staging: ClaudeAccountFolder
-  real: ClaudeAccountFolder
-  target: ClaudeAccountSelectionTarget
-}
-
 /** Publish accounts only after login, so abandoned sign-ins never appear in the list. */
 export class ClaudeAccountRegistration {
-  private readonly stagedReauths = new Map<string, StagedClaudeReauth>()
-
   constructor(
     private readonly deps: {
       store: ClaudeAccountStore
@@ -67,14 +55,10 @@ export class ClaudeAccountRegistration {
     const { accountId, target, folder } = await this.prepare(request)
     const signIn = { accountId, ...target }
     try {
-      const resolvedWslDistro =
-        target.runtime === 'wsl'
-          ? (target.wslDistro ?? parseWslUncPath(folder.readPath)?.distro ?? null)
-          : null
       await login({
         windowsPath: folder.readPath,
         linuxPath: target.runtime === 'wsl' ? folder.configDir : null,
-        wslDistro: resolvedWslDistro
+        wslDistro: target.runtime === 'wsl' ? (target.wslDistro ?? null) : null
       })
       return await this.finish(signIn, CLAUDE_LOGIN_WITHOUT_ACCOUNT_MESSAGE)
     } catch (error) {
@@ -93,23 +77,12 @@ export class ClaudeAccountRegistration {
     const saved = request.accountId ? this.deps.selection.requireAccount(request.accountId) : null
     const target = saved ? getClaudeSelectionTargetForAccount(saved) : signInTarget(request)
     const accountId = saved?.id ?? randomUUID()
-    const real = await this.deps.runtimeAuth.prepareAccountFolder(accountId, target)
-    if (!saved) {
-      return { accountId, target, folder: real }
-    }
-    await this.cleanupStagedReauth(accountId).catch((error: unknown) => {
-      console.warn('[claude-accounts] Could not delete previous re-auth staging folder:', error)
-    })
-    const staging = await createClaudeReauthStagingFolder(real, target)
-    this.stagedReauths.set(accountId, { staging, real, target })
-    return { accountId, target, folder: staging }
+    const folder = await this.deps.runtimeAuth.prepareAccountFolder(accountId, target)
+    return { accountId, target, folder }
   }
 
   async cancel(signIn: Omit<ClaudeAccountSignIn, 'configDir'>): Promise<void> {
     invalidateClaudeLoginRenewalChecks()
-    if (await this.cleanupStagedReauth(signIn.accountId)) {
-      return
-    }
     if (!this.deps.selection.findAccount(signIn.accountId)) {
       await this.deps.runtimeAuth.removeAccountFolder(signIn.accountId, signInTarget(signIn))
     }
@@ -122,22 +95,14 @@ export class ClaudeAccountRegistration {
     const { store, rateLimits, runtimeAuth, selection } = this.deps
     const saved = selection.findAccount(signIn.accountId)
     const target = saved ? getClaudeSelectionTargetForAccount(saved) : signInTarget(signIn)
-    const staged = this.stagedReauths.get(signIn.accountId)
-    // A saved account never signs in directly to its real folder; missing staging means no active login.
-    if (saved && !staged) {
-      throw new Error(notSignedInMessage)
-    }
-    // Merge onboarding into the state file created by a new-account login.
-    const realFolder = staged
-      ? staged.real
-      : await runtimeAuth.prepareAccountFolder(signIn.accountId, target)
-    const loginReadPath = staged ? staged.staging.readPath : realFolder.readPath
-    const stateFile = await claudeStateFileAsync(loginReadPath)
+    // Merge onboarding into the state file created by login.
+    const folder = await runtimeAuth.prepareAccountFolder(signIn.accountId, target)
+    const stateFile = await claudeStateFileAsync(folder.readPath)
     const login = await readClaudeFolderLoginAsync(stateFile)
     if (!login) {
       const { legacyFile, primaryFile } = claudeGlobalConfigCandidates({
-        env: { CLAUDE_CONFIG_DIR: loginReadPath },
-        homeDir: loginReadPath,
+        env: { CLAUDE_CONFIG_DIR: folder.readPath },
+        homeDir: folder.readPath,
         style: process.platform === 'win32' ? 'win32' : 'posix'
       })
       const [legacyStat, primaryStat] = await Promise.all([
@@ -157,70 +122,37 @@ export class ClaudeAccountRegistration {
       managedAuthRuntime: target.runtime ?? 'host',
       wslDistro: target.runtime === 'wsl' ? (target.wslDistro ?? null) : null
     } as const
-    const findDuplicate = () =>
+    if (
+      // A saved account may sign in again as itself even when another folder now shares its login.
+      !(saved && isSameClaudeLogin(saved, login)) &&
+      // Host rows list their folder login; WSL rows list their saved identity.
       findDuplicateClaudeAccount(
         selection.list().accounts.filter((entry) => entry.id !== signIn.accountId),
         { email: login.email, organizationUuid: login.organizationUuid, ...scope }
       )
-    if (saved) {
-      if (!isClaudeFolderLoginForAccount(accounts, saved, login)) {
-        const duplicate = findDuplicate()
-        await this.cleanupStagedReauth(signIn.accountId).catch((cleanupError: unknown) => {
-          console.warn(
-            '[claude-accounts] Could not delete a refused re-auth staging folder:',
-            cleanupError
-          )
-        })
-        invalidateClaudeLoginRenewalChecks()
-        if (duplicate) {
-          throw new Error(
-            `You signed in as ${describeLogin(login)}, which another Claude account already uses. Sign in again as ${describeLogin(saved)}.`
-          )
-        }
-        throw new Error(
-          `You signed in as ${describeLogin(login)}, not ${describeLogin(saved)}. Sign in again as ${describeLogin(saved)}, or add it as a new account.`
-        )
+    ) {
+      if (!saved) {
+        await runtimeAuth.removeAccountFolder(signIn.accountId, target)
+        throw new Error('This Claude account is already added.')
       }
-    } else if (findDuplicate()) {
-      await runtimeAuth.removeAccountFolder(signIn.accountId, target)
-      throw new Error('This Claude account is already added.')
+      // Claude already wrote this login into the account's folder, so the user must sign in again.
+      invalidateClaudeLoginRenewalChecks()
+      throw new Error(
+        `You signed in as ${describeLogin(login)}, which another Claude account already uses. Sign in again as ${describeLogin(saved)}.`
+      )
     }
-    if (staged) {
-      const realStateFile = await claudeStateFileAsync(staged.real.readPath)
-      const previousLogin = await readClaudeFolderLoginAsync(realStateFile)
-      const preserveExistingCredentials =
-        !previousLogin ||
-        (saved !== undefined && isClaudeFolderLoginForAccount(accounts, saved, previousLogin))
-      try {
-        await commitClaudeReauthStagingFolder(
-          staged.staging,
-          staged.real,
-          staged.target,
-          preserveExistingCredentials
-        )
-      } finally {
-        await this.cleanupStagedReauth(signIn.accountId).catch((cleanupError: unknown) => {
-          console.warn(
-            '[claude-accounts] Could not delete a finished re-auth staging folder:',
-            cleanupError
-          )
-        })
-      }
-      this.forgetStagedReauth(signIn.accountId)
-    }
-    const latestAccounts = store.getSettings().claudeManagedAccounts
     const now = Date.now()
     selection.saveSettings({
       claudeManagedAccounts: [
-        ...latestAccounts.filter((entry) => entry.id !== signIn.accountId),
+        ...accounts.filter((entry) => entry.id !== signIn.accountId),
         {
           id: signIn.accountId,
           email: login.email,
           organizationUuid: login.organizationUuid,
           organizationName: login.organizationName,
-          managedAuthPath: realFolder.readPath,
+          managedAuthPath: folder.readPath,
           ...scope,
-          wslLinuxAuthPath: target.runtime === 'wsl' ? realFolder.configDir : null,
+          wslLinuxAuthPath: target.runtime === 'wsl' ? folder.configDir : null,
           authMethod: 'subscription-oauth',
           createdAt: saved?.createdAt ?? now,
           updatedAt: now,
@@ -233,35 +165,6 @@ export class ClaudeAccountRegistration {
     await runtimeAuth.syncForCurrentSelection(target)
     selection.refreshUsage(undefined, target)
     return selection.list()
-  }
-
-  async removeWithStagedCleanup<T>(accountId: string, remove: () => Promise<T>): Promise<T> {
-    await this.cleanupStagedReauth(accountId).catch((error: unknown) => {
-      console.warn('[claude-accounts] Could not delete staged re-auth folder:', error)
-    })
-    try {
-      return await remove()
-    } finally {
-      if (!this.deps.selection.findAccount(accountId)) {
-        this.forgetStagedReauth(accountId)
-      }
-    }
-  }
-
-  forgetStagedReauth(accountId: string): void {
-    this.stagedReauths.delete(accountId)
-  }
-
-  private async cleanupStagedReauth(accountId: string): Promise<boolean> {
-    const staged = this.stagedReauths.get(accountId)
-    if (!staged) {
-      return false
-    }
-    await removeClaudeReauthStagingFolder(staged.staging, staged.target)
-    if (this.stagedReauths.get(accountId) === staged) {
-      this.stagedReauths.delete(accountId)
-    }
-    return true
   }
 }
 

@@ -82,9 +82,6 @@ export async function admitStructuredMailCard<TWaiter extends OrchestrationMessa
   if (members.length === 0 || ctx.deps.host.chatGone?.(sessionId)) {
     return members.length === 0 ? 'next' : 'park'
   }
-  const canRetryStart = () =>
-    !ctx.deps.host.mailHeld?.(sessionId, mailboxHandle) &&
-    !restoredMailNeedsRunningAgent(mailboxHandle)
   const retryRefusal = () =>
     !again && !restoredMailNeedsRunningAgent(mailboxHandle)
       ? ctx.deps.escalationAdmission
@@ -101,7 +98,7 @@ export async function admitStructuredMailCard<TWaiter extends OrchestrationMessa
         }
       }
     }
-    if (canRetryStart()) {
+    if (!ctx.deps.host.mailHeld?.(sessionId) && !restoredMailNeedsRunningAgent(mailboxHandle)) {
       ctx.startRetry?.scheduleRefused(mailboxHandle, sessionId)
     }
     return 'park'
@@ -288,7 +285,7 @@ export async function admitStructuredMailCard<TWaiter extends OrchestrationMessa
           db.releaseStructuredMailSend(attempt)
         }
       }
-      if (canRetryStart()) {
+      if (!ctx.deps.host.mailHeld?.(sessionId) && !restoredMailNeedsRunningAgent(mailboxHandle)) {
         ctx.startRetry?.scheduleRefused(mailboxHandle, sessionId, 'final' in outcome)
       }
       return 'park'

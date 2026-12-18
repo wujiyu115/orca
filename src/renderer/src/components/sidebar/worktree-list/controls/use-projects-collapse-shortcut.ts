@@ -1,9 +1,5 @@
-import { createContext, useCallback, useContext, useLayoutEffect, useRef } from 'react'
-import { createKeyboardDoubleTapReader } from '@/hooks/app-commands/keyboard-double-tap-reader'
-import { getKeybindingContext } from '@/lib/app-commands/app-command-handlers'
-import { currentWindowProjectScope } from '@/lib/workspace/ownership/window-ownership-client'
+import { useEffect } from 'react'
 import { useAppStore } from '@/store/index'
-import { appStoreActions } from '@/store/actions'
 import { selectRailPageHidesWorkspaceList } from '@/components/app-rail/app-rail-layout'
 import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyboard-router'
 import { textFieldClaimsActionKey } from '@/lib/keyboard/text-field-shortcut-policy'
@@ -12,66 +8,43 @@ import { hasVisibleOverlay } from '@/lib/overlay-interaction/visible-overlay'
 import { showTerminalShortcutCaptureNotification } from '@/lib/notifications/terminal-shortcut-capture-notification'
 import { keybindingMatchesAction } from '../../../../../../shared/keybindings/matching'
 import {
-  areAllProjectsCollapsed,
-  getRenderedProjectCollapseKeys,
-  setAllProjectsCollapsed
-} from '../listing/project-collapse-all'
-import { cancelPendingProjectsReveal } from '../navigation/pending-reveal-inputs'
-import { computeUnmountedSidebarRows } from '../listing/visible-worktrees'
+  ModifierDoubleTapDetector,
+  toModifierDoubleTapEvent
+} from '../../../../../../shared/keybindings/modifier-double-tap-detector'
 
 const ACTION_ID = 'sidebar.projects.toggleCollapse'
 
-type Toggle = () => void
-type RegisterToggle = (toggle: Toggle | null) => () => void
-
-export const ProjectsShortcutContext = createContext<RegisterToggle | null>(null)
-
-export function useProjectsCollapseShortcut(enabled: boolean, onToggle: Toggle): void {
-  const register = useContext(ProjectsShortcutContext)
-  useLayoutEffect(() => register?.(enabled ? onToggle : null), [register, enabled, onToggle])
-}
-
-function resolveProjectsToggle(mounted: Toggle | null | undefined): Toggle | null {
+function canToggleProjects(): boolean {
   const state = useAppStore.getState()
-  if (
-    mounted === null ||
-    state.activeModal !== 'none' ||
-    selectRailPageHidesWorkspaceList(state) ||
-    hasVisibleOverlay({ ignoreMatches: '[data-contextual-tour-panel="projects-collapse-all"]' }) ||
-    document.querySelector('[data-shortcut-recorder-active]')
-  ) {
-    return null
-  }
-  if (mounted) {
-    return mounted
-  }
-  if (state.groupBy !== 'repo' || currentWindowProjectScope()) {
-    return null
-  }
-  // The list may mount with a different host filter, or never mount at all.
-  const keys = getRenderedProjectCollapseKeys(computeUnmountedSidebarRows())
-  if (!keys.length) {
-    return null
-  }
-  const collapse = !areAllProjectsCollapsed(keys, state.collapsedGroups)
-  return () => {
-    void appStoreActions.recordFeatureInteraction('projects-collapse-all')
-    if (collapse) {
-      cancelPendingProjectsReveal()
-    }
-    const current = useAppStore.getState().collapsedGroups
-    appStoreActions.setCollapsedGroups(setAllProjectsCollapsed(current, keys, collapse))
-  }
+  return (
+    state.activeModal === 'none' &&
+    // Why: a rail page hides the list (still mounted); folding it there would change a preference the user cannot see.
+    !selectRailPageHidesWorkspaceList(state) &&
+    !hasVisibleOverlay({ ignoreMatches: '[data-contextual-tour-panel="projects-collapse-all"]' }) &&
+    !document.querySelector('[data-shortcut-recorder-active]')
+  )
 }
 
-export function useProjectsShortcutGate(enabled: boolean): RegisterToggle {
-  // Undefined until the list mounts, null when the mounted list has no eligible headers.
-  const shortcut = useRef<Toggle | null | undefined>(undefined)
-  useLayoutEffect(() => {
+export function useProjectsCollapseShortcut(enabled: boolean, onToggle: () => void): void {
+  useEffect(() => {
     if (!enabled) {
       return
     }
-    const { readKeyDown, readKeyUp, reset } = createKeyboardDoubleTapReader()
+    const doubleTapDetector = new ModifierDoubleTapDetector()
+    const processDoubleTap = (event: KeyboardEvent) =>
+      doubleTapDetector.process(
+        toModifierDoubleTapEvent({
+          type: event.type === 'keydown' ? 'keyDown' : 'keyUp',
+          code: event.code,
+          key: event.key,
+          shift: event.shiftKey,
+          control: event.ctrlKey,
+          alt: event.altKey,
+          meta: event.metaKey,
+          isAutoRepeat: event.repeat
+        }),
+        Date.now()
+      )
     const onKeyDown = (event: KeyboardEvent): void => {
       if (
         event.defaultPrevented ||
@@ -82,23 +55,24 @@ export function useProjectsShortcutGate(enabled: boolean): RegisterToggle {
       ) {
         return
       }
-      const detected = readKeyDown(event)
+      const detected = processDoubleTap(event)
       const input = detected ? { doubleTapModifier: detected.modifier } : event
       const { keybindings, settings } = useAppStore.getState()
       const platform = getShortcutPlatform()
-      const context = getKeybindingContext(event.target)
+      const context =
+        event.target instanceof HTMLElement &&
+        event.target.classList.contains('xterm-helper-textarea')
+          ? 'terminal'
+          : 'app'
       const terminalShortcutPolicy = settings?.terminalShortcutPolicy
       if (
         !keybindingMatchesAction(ACTION_ID, input, platform, keybindings, {
           context,
           terminalShortcutPolicy
         }) ||
-        textFieldClaimsActionKey(event, ACTION_ID)
+        textFieldClaimsActionKey(event, ACTION_ID) ||
+        !canToggleProjects()
       ) {
-        return
-      }
-      const toggle = resolveProjectsToggle(shortcut.current)
-      if (!toggle) {
         return
       }
       event.preventDefault()
@@ -106,25 +80,25 @@ export function useProjectsShortcutGate(enabled: boolean): RegisterToggle {
       if (context === 'terminal' && (terminalShortcutPolicy ?? 'orca-first') === 'orca-first') {
         showTerminalShortcutCaptureNotification({ actionId: ACTION_ID, platform, keybindings })
       }
-      toggle()
+      onToggle()
     }
+    const onKeyUp = (event: KeyboardEvent): void => {
+      processDoubleTap(event)
+    }
+    const onBlur = (): void => doubleTapDetector.reset()
     addAppKeyListener('keydown', onKeyDown)
-    addAppKeyListener('keyup', readKeyUp)
-    window.addEventListener('blur', reset)
-    const unsubscribeGuestShortcut = window.api.ui.onToggleProjectsCollapse?.(() =>
-      resolveProjectsToggle(shortcut.current)?.()
-    )
+    addAppKeyListener('keyup', onKeyUp)
+    window.addEventListener('blur', onBlur)
+    const unsubscribeGuestShortcut = window.api.ui.onToggleProjectsCollapse?.(() => {
+      if (canToggleProjects()) {
+        onToggle()
+      }
+    })
     return () => {
       unsubscribeGuestShortcut?.()
       removeAppKeyListener('keydown', onKeyDown)
-      removeAppKeyListener('keyup', readKeyUp)
-      window.removeEventListener('blur', reset)
+      removeAppKeyListener('keyup', onKeyUp)
+      window.removeEventListener('blur', onBlur)
     }
-  }, [enabled])
-  return useCallback((toggle: Toggle | null) => {
-    shortcut.current = toggle
-    return () => {
-      shortcut.current = undefined
-    }
-  }, [])
+  }, [enabled, onToggle])
 }

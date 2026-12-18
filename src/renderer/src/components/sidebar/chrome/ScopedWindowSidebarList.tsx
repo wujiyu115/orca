@@ -5,7 +5,7 @@ import { isProjectWindow, isTabWindow } from '@/lib/workspace/ownership/window-o
 import type { VirtualizedScrollAnchor } from '@/lib/list-interaction/virtualized-scrolling/useVirtualizedScrollAnchor'
 import { PROJECTS_SECTION_GROUP_KEY } from '../../../../../shared/sidebar-list/sections/group-keys'
 import SidebarHeader from './SidebarHeader'
-import { WorktreeListGate } from '../worktree-list/listing/WorktreeListGate'
+import WorktreeList from '../worktree-list/listing/WorktreeList'
 import { SidebarProjectsListSlot } from '../SidebarBotsSplit'
 
 /** Scoped sidebar body for popped-out project, workspace, and tab windows. */
@@ -14,12 +14,16 @@ export function ScopedWindowSidebarList({
   projectRepoId,
   worktreeScrollOffsetRef,
   worktreeScrollAnchorRef,
+  workspaceBoardOpen,
+  onWorktreeCardClick,
   onWorkspaceBoardMenuOpenChange,
-  onProjectsCollapseTargetChange,
-  ...listProps
+  onWorkspaceBoardDragPreviewStart,
+  onWorkspaceBoardDragPreviewCommit,
+  onWorkspaceBoardDragPreviewCancel,
+  projectsCollapseTarget,
+  onProjectsCollapseTargetChange
 }: {
   visible: boolean
-  focusOnMount?: boolean
   projectRepoId?: string
   worktreeScrollOffsetRef: React.RefObject<number>
   worktreeScrollAnchorRef: React.RefObject<VirtualizedScrollAnchor>
@@ -57,11 +61,16 @@ export function ScopedWindowSidebarList({
         />
       ) : null}
       <SidebarProjectsListSlot botsShown={false} collapsed={projectsCollapsed}>
-        <WorktreeListGate
-          {...listProps}
+        <WorktreeList
           visible={visible && !projectsCollapsed}
           scrollOffsetRef={worktreeScrollOffsetRef}
           scrollAnchorRef={worktreeScrollAnchorRef}
+          workspaceBoardOpen={workspaceBoardOpen}
+          onWorktreeCardClick={onWorktreeCardClick}
+          onWorkspaceBoardDragPreviewStart={onWorkspaceBoardDragPreviewStart}
+          onWorkspaceBoardDragPreviewCommit={onWorkspaceBoardDragPreviewCommit}
+          onWorkspaceBoardDragPreviewCancel={onWorkspaceBoardDragPreviewCancel}
+          projectsCollapseTarget={projectsCollapseTarget}
         />
       </SidebarProjectsListSlot>
     </div>

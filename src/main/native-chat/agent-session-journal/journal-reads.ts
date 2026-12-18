@@ -30,7 +30,6 @@ import type {
   JournalStatusIndicators
 } from './journal-status-indicators'
 import type {
-  JournalExecutionOutputProbe,
   JournalOutgrownChild,
   JournalOutgrownChildRead,
   JournalRestartProgress
@@ -118,12 +117,6 @@ export type JournalContinuationSpill = JournalContinuationExcerpt & {
   path: string
 }
 
-export type JournalOptionsContext = {
-  floor: AgentJournalCursor | null
-  goalSource: JournalThreadGoalSource
-  contextUsage?: AgentSessionContextUsage
-}
-
 /** Reads a chat answers from its database; scans are filtered so none decodes the whole chat. */
 export type AgentSessionJournalReads = {
   statusIndicators(input: JournalStatusIndicatorRead): Promise<JournalStatusIndicators>
@@ -199,13 +192,9 @@ export type AgentSessionJournalReads = {
   latestPrompt(): Promise<string>
   restartProgress(cursor: AgentJournalCursor): Promise<JournalRestartProgress>
   outgrownChild(input: JournalOutgrownChildRead): Promise<JournalOutgrownChild>
-  executionOutputMatches(
-    probe: JournalExecutionOutputProbe,
-    signal?: AbortSignal
-  ): Promise<readonly number[]>
   threadGoalSource(): Promise<JournalThreadGoalSource>
   /** Saved Claude aliases, attempts, roster and goal, read per acquisition and epoch replacement. */
   claudeSnapshot(): Promise<ClaudeJournalSnapshot>
-  optionsContext(includeUsage: boolean): Promise<JournalOptionsContext>
+  contextUsage(): Promise<AgentSessionContextUsage>
   visitItems(filter: JournalItemFilter, visit: JournalItemLinkageVisitor): Promise<void>
 }

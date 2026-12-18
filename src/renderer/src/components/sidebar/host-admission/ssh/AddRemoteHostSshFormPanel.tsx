@@ -74,7 +74,6 @@ export function AddRemoteHostSshFormPanel({
         }}
         error={error}
         onSubmit={submit}
-        onOpenRoutingSettings={onCancel}
         offerProxyConnectionReuse={!serverLabel}
       />
 

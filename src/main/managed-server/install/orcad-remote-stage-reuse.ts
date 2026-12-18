@@ -15,11 +15,7 @@ import { cachedOrcadSlotInstalled } from './orcad-remote-install-cached-probe'
 import { sweepReusedLocalInstall, type OrcadLocalInstallOptions } from './orcad-install-artifacts'
 import { sweepLockedRemotePosixStagesCommand } from './orcad-remote-stage-commands'
 import { REMOTE_INSTALL_TIMEOUT_MS } from './remote-deploy-timing'
-import {
-  acquireInstallLock,
-  RemoteInstallLockGcClaimBusyError,
-  type InstallLockWait
-} from './remote-install-lock'
+import { acquireInstallLock, type InstallLockWait } from './remote-install-lock'
 import type { InstallLockOwnerFile } from './remote-install-lock-commands'
 import { INSTALL_LOCK_FENCE_EXIT_CODE } from './remote-install-lock-holder-commands'
 import type { InstallLockHolder } from './remote-install-lock-holder'
@@ -86,8 +82,6 @@ export async function checkCompleteSlotReuseBeforeLock(options: {
       options.host,
       {
         signal: options.signal,
-        // A slot GC is claiming falls through to the lock path, which waits out the claim.
-        checkGcClaim: true,
         onStages:
           options.isLocalSlot || options.host.os === 'win32'
             ? undefined
@@ -173,17 +167,14 @@ export async function acquireInstallLockOrReuse(options: {
       throw error
     }
     options.onLockState(false)
-    // A cleanup claim means GC may be deleting this slot: never reuse it, and take the full
-    // wait below, which waits out or steals the claim, rather than failing the connect.
     if (
-      !(error instanceof RemoteInstallLockGcClaimBusyError) &&
-      (await isRemoteInstallComplete(
+      await isRemoteInstallComplete(
         options.probeConn,
         options.installModel,
         options.remoteDir,
         options.host,
-        { signal: options.signal, checkGcClaim: true }
-      ))
+        { signal: options.signal }
+      )
     ) {
       return 'reused'
     }

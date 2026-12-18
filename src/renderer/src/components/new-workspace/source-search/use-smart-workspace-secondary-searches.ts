@@ -23,7 +23,6 @@ import type { useWorkItemSourceFoundation } from './use-work-item-source-foundat
 
 export function useSmartWorkspaceSecondarySearches({
   foundation,
-  excludedBranchCount = 0,
   shouldQueryLinear,
   linearQuery,
   linearUrlIntent,
@@ -32,7 +31,6 @@ export function useSmartWorkspaceSecondarySearches({
   jiraSearchQuery
 }: {
   foundation: ReturnType<typeof useWorkItemSourceFoundation>
-  excludedBranchCount?: number
   shouldQueryLinear: boolean
   linearQuery: string
   linearUrlIntent: Parameters<typeof lookupLinearIssueUrl>[0]['intent'] | null
@@ -42,7 +40,13 @@ export function useSmartWorkspaceSecondarySearches({
 }): void {
   const {
     disabled,
+    jiraSource,
+    branchesEnabled,
+    repoBackedSourcesDisabled,
+    textOnly,
+    mode,
     selectedRepo,
+    debouncedQuery,
     setBranches,
     setBranchResultsSource,
     setBranchesLoading,
@@ -73,26 +77,24 @@ export function useSmartWorkspaceSecondarySearches({
   const branchSearchRequest = useMemo(
     () =>
       getBranchSearchRequest({
-        disabled: disabled || foundation.jiraSource.intent || linearUrlIntentOwnsInput,
-        branchesEnabled: foundation.branchesEnabled && !foundation.repoBackedSourcesDisabled,
-        textOnly: foundation.textOnly,
-        mode: foundation.mode,
+        disabled: disabled || jiraSource.intent || linearUrlIntentOwnsInput,
+        branchesEnabled: branchesEnabled && !repoBackedSourcesDisabled,
+        textOnly,
+        mode,
         selectedRepoId: selectedRepo?.id ?? null,
-        query: foundation.debouncedQuery,
-        limit: RESULT_LIMIT,
-        excludedCount: excludedBranchCount
+        query: debouncedQuery,
+        limit: RESULT_LIMIT
       }),
     [
-      foundation.branchesEnabled,
-      foundation.debouncedQuery,
+      branchesEnabled,
+      debouncedQuery,
       disabled,
-      excludedBranchCount,
-      foundation.jiraSource.intent,
+      jiraSource.intent,
       linearUrlIntentOwnsInput,
-      foundation.mode,
-      foundation.repoBackedSourcesDisabled,
+      mode,
+      repoBackedSourcesDisabled,
       selectedRepo?.id,
-      foundation.textOnly
+      textOnly
     ]
   )
 

@@ -21,7 +21,6 @@ type Props = {
   reportAsCrash?: boolean
   resetKey?: string | number | boolean | null
   onReset?: () => void
-  retryButtonRef?: React.Ref<HTMLButtonElement>
   title?: string
   description?: string
   fallback?: (args: BoundaryFallbackArgs) => React.ReactNode
@@ -105,14 +104,7 @@ export class RecoverableRenderErrorBoundary extends React.Component<Props, State
               )}
           </div>
         </div>
-        <Button
-          ref={this.props.retryButtonRef}
-          data-chunk-recovery={this.props.boundaryId}
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={this.handleReset}
-        >
+        <Button type="button" variant="outline" size="sm" onClick={this.handleReset}>
           <RotateCw className="size-3.5" />
           {translate(
             'auto.components.error.boundaries.RecoverableRenderErrorBoundary.55001880db',

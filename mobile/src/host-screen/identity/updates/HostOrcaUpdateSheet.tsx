@@ -1,8 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ActivityIndicator, Text, View } from 'react-native'
-import { CircleAlert, CircleCheck, Info, SquareTerminal, WifiOff } from 'lucide-react-native'
+import { CircleAlert, CircleCheck, SquareTerminal, WifiOff } from 'lucide-react-native'
 import type { RemoteServerUpdateRestartImpact } from '../../../../../src/shared/remote-runtime/host-catalog/remote-server-update'
-import { isRemoteServerCurrentButOlderThanClient } from '../../../../../src/shared/remote-runtime/host-updates/remote-server-version-skew'
 import { BottomDrawer } from '../../../components/bottom-drawer/BottomDrawer'
 import { MobileStateView } from '../../../components/feedback/MobileStateView'
 import { MobileAgentIcon } from '../../../components/icons/MobileAgentIcon'
@@ -38,8 +37,6 @@ export function HostOrcaUpdateSheet(props: {
   hostName: string
   update: HostOrcaUpdate
   online: boolean
-  clientVersion?: string | null
-  clientName?: string
   onClose: () => void
   onDownload: () => void
   onRecheck: () => void
@@ -50,15 +47,6 @@ export function HostOrcaUpdateSheet(props: {
   const { entry, snapshot, impact } = props.update
   const phase = entry?.phase ?? 'available'
   const installed = entry?.currentVersion ?? snapshot?.appVersion ?? ''
-  const currentVersion = entry?.currentVersion?.trim() || snapshot?.appVersion?.trim() || null
-  const olderThanClient =
-    entry !== null &&
-    isRemoteServerCurrentButOlderThanClient({
-      phase: entry.phase,
-      currentVersion,
-      clientVersion: entry.clientVersion ?? props.clientVersion
-    })
-  const clientName = props.clientName?.trim() || null
   const target = entry?.targetVersion ?? offeredOrcaVersion(snapshot)
   const [feed] = useState(createDownloadProgressFeed)
   const percent = phase === 'downloading' ? Math.round(entry?.progress ?? 0) : 0
@@ -123,17 +111,11 @@ export function HostOrcaUpdateSheet(props: {
             })}
           />
         ) : phase === 'current' ? (
-          // Another client (or the computer itself) installed it first; never call an older host "up to date".
+          // Another client (or the computer itself) installed it first: nothing to restart here.
           <MobileStateView
-            icon={olderThanClient ? Info : CircleCheck}
-            title={
-              olderThanClient
-                ? clientName
-                  ? t('host.updates.olderThanHost', 'Older than {{host}}', { host: clientName })
-                  : t('host.updates.olderThanClient', 'Older than this app')
-                : t('host.updates.alreadyCurrent', 'Orca is up to date')
-            }
-            message={currentVersion}
+            icon={CircleCheck}
+            title={t('host.updates.alreadyCurrent', 'Orca is up to date')}
+            message={entry?.currentVersion ?? null}
           />
         ) : timedOut ? (
           <MobileStateView

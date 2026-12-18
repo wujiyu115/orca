@@ -23,11 +23,11 @@ export const PROJECTS_SECTION_GROUP_KEY = 'projects-section'
 
 /** Repo, project, and project-group headers; never status, PR, pinned, lineage, or host sections. */
 export function isProjectSectionGroupKey(key: string): boolean {
-  return /^(?:repo|project):/.test(key) || isProjectGroupHeaderKey(key)
+  return key.startsWith('repo:') || key.startsWith('project:') || isProjectGroupHeaderKey(key)
 }
 
 export function isProjectOrPinnedSectionGroupKey(key: string): boolean {
-  return /^pinned(?:$|:host:)/.test(key) || isProjectSectionGroupKey(key)
+  return key === PINNED_GROUP_KEY || isProjectSectionGroupKey(key)
 }
 
 export const ALL_GROUP_KEY = 'all'

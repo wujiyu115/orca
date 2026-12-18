@@ -22,11 +22,6 @@ export function resolveResumeLaunchRecipe(
     agentArgs: launchConfig.agentArgs,
     agentEnv: launchConfig.agentEnv,
     ...(launchConfig.agentCommand ? { agentCommand: launchConfig.agentCommand } : {}),
-    ...(launchConfig.ompResumeFilePath
-      ? { ompResumeFilePath: launchConfig.ompResumeFilePath }
-      : {}),
-    ...(launchConfig.forkParentSessionId
-      ? { forkParentSessionId: launchConfig.forkParentSessionId }
-      : {})
+    ...(launchConfig.ompResumeFilePath ? { ompResumeFilePath: launchConfig.ompResumeFilePath } : {})
   }
 }

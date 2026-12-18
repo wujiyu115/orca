@@ -15,7 +15,6 @@ import { useSidebarHostVisibleScope } from './use-host-visible-scope'
 import { useSidebarSectionRows } from './use-section-rows'
 import { useSidebarWorktreeSortOrder } from './use-sort-order'
 import { useOrderHeldWhileEngaged } from './use-order-hold'
-import { getWindowSidebarFilters } from '../controls/sidebar-filter-actions'
 import { useVisibleSidebarWorktrees } from './use-visible-worktrees'
 
 export function useWindowSidebarListModel(args: SidebarListModelArgs): SidebarListModel {
@@ -29,9 +28,29 @@ export function useWindowSidebarListModel(args: SidebarListModelArgs): SidebarLi
     projectWindowScope
   } = args
   const isTabScope = projectWindowScope?.kind === 'tab'
-  const effectiveFilterState = useMemo(
-    () => getWindowSidebarFilters(filterState, projectWindowScope),
-    [filterState, projectWindowScope]
+  const effectiveFilterState = useMemo<SidebarListModelArgs['filterState']>(
+    () =>
+      projectWindowScope
+        ? {
+            ...filterState,
+            filterRepoIds: [],
+            visibleWorkspaceHostIds: null,
+            workspaceHostScope: 'all',
+            hidePoppedOutWorkspaces: false,
+            // Tab windows have no filter bar; inherited row filters must never hide the source workspace.
+            ...(isTabScope
+              ? {
+                  showSleepingWorkspaces: true,
+                  hideDefaultBranchWorkspace: false,
+                  hideAutomationGeneratedWorkspaces: false,
+                  hideCliCreatedWorkspaces: false,
+                  hideDetachedHeadWorkspaces: false,
+                  hideWorkspacesFromOtherDevices: false
+                }
+              : {})
+          }
+        : filterState,
+    [filterState, projectWindowScope, isTabScope]
   )
   const sortedIds = useOrderHeldWhileEngaged(
     useSidebarWorktreeSortOrder({ repoMap, sortBy }),

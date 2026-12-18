@@ -99,8 +99,7 @@ export async function dispatchMobileStructuredCommand(input: {
       input.controller.changeThreadGoal !== undefined,
       input.controller.agent,
       input.controller.snapshot,
-      input.controller.openMcpPanel !== undefined,
-      input.controller
+      input.controller.openMcpPanel !== undefined
     )
   ) {
     return input.pending.current ? 'rejected' : null

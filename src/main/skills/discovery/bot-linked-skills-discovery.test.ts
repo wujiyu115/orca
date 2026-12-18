@@ -21,7 +21,6 @@ let directory: string
 beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), 'orca-bot-linked-skills-'))
   paths.userData = join(directory, 'user-data')
-  vi.stubEnv('CLAUDE_CONFIG_DIR', '')
 })
 
 async function writeProjectSkill(): Promise<Repo> {
@@ -50,7 +49,6 @@ async function homeSkillNames(linkedSkillsFolder: string, agent: 'claude' | 'cod
 }
 
 afterEach(async () => {
-  vi.unstubAllEnvs()
   await rm(directory, { recursive: true, force: true })
 })
 

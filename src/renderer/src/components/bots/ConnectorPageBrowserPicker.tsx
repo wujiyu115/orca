@@ -34,7 +34,6 @@ export function ConnectorPageBrowserPicker({
   disabled,
   ariaLabel,
   onOpened,
-  keepViewForForeignHome,
   onBeforeOpen,
   onCopyLink
 }: {
@@ -48,7 +47,6 @@ export function ConnectorPageBrowserPicker({
   disabled?: boolean
   ariaLabel?: string
   onOpened?: (destination: ConnectorBrowser, localPage?: BrowserOpenResult) => void
-  keepViewForForeignHome?: boolean
   onBeforeOpen?: (
     destination: ConnectorBrowser,
     opening: Promise<boolean>,
@@ -117,7 +115,6 @@ export function ConnectorPageBrowserPicker({
         }
         let localPage: BrowserOpenResult | undefined
         const opened = await openConnectorPageIn(destination, bot, target, controller.signal, {
-          keepViewForForeignHome,
           onBeforeWorkspaceReveal: () => {
             request.revealing = true
             beforeWorkspaceReveal?.()

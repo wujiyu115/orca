@@ -10,14 +10,16 @@ import {
   SETTINGS_CHANGED_WHITELIST,
   type SettingsChangedKey
 } from '../../../shared/telemetry/schemas/telemetry-property-schemas'
+import type { AgentAwakeService } from '../../power/agent-awake-service'
 import { isAgentStatusHooksEnabledForAgent } from '../../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
 import { applyElectronProxySettings } from '../../network/proxy-settings'
 import { applyBrowserSessionProxies } from '../../browser/sessions/proxy/browser-session-proxy'
 import { applyProxyToElectronUpdaterSession } from '../../updater/lifecycle/electron-updater-proxy-session'
-import { getLoadedBrowserSessionRegistry } from '../../browser/loaded-browser-singletons'
+import { browserSessionRegistry } from '../../browser/sessions/profiles/browser-session-registry'
 import { prepareLocalWorktreeRootsForRepos } from '../../workspaces/creation/worktree-root-preparation'
 import { scheduleCurrentWorktreeBaseDirectoryWatcherSync } from '../worktrees/creation/worktree-base-directory-watcher'
 import { haveSameDisabledTuiAgents } from '../../../shared/agent-launch/catalog/tui-agent-selection'
+import { normalizeComputerAwakeMode } from '../../../shared/app-lifecycle/computer-awake-mode'
 import { hermesLaunchNeedsPlugin } from '../../hermes/hermes-arguments-profile'
 
 const SETTINGS_CHANGED_WHITELIST_SET = new Set<string>(SETTINGS_CHANGED_WHITELIST)
@@ -32,11 +34,12 @@ const APPEARANCE_MENU_KEYS: readonly (keyof GlobalSettings)[] = [
 
 export async function applySettingsUpdateSideEffects(args: {
   store: Store
+  agentAwakeService?: AgentAwakeService
   sanitizedArgs: Partial<GlobalSettings>
   before: GlobalSettings
   result: GlobalSettings
 }): Promise<void> {
-  const { store, sanitizedArgs, before, result } = args
+  const { store, agentAwakeService, sanitizedArgs, before, result } = args
 
   if (
     'experimentalAgentDashboardPopout' in sanitizedArgs &&
@@ -53,9 +56,9 @@ export async function applySettingsUpdateSideEffects(args: {
       before.httpProxyBypassRules !== result.httpProxyBypassRules)
   if (proxySettingsChanged) {
     // Start every authority before yielding so requests cannot enter between their barriers.
-    // Restored sessions can already be active while hub startup is still pending.
+    // Unused deferred profiles read the latest proxy settings when first materialized.
     const activeBrowserProfiles =
-      getLoadedBrowserSessionRegistry()?.listMaterializedProfiles() ?? []
+      browserSessionRegistry.listMaterializedProfiles?.() ?? browserSessionRegistry.listProfiles()
     const [defaultSessionResult, browserSessionsResult] = await Promise.allSettled([
       applyElectronProxySettings(result),
       applyBrowserSessionProxies(activeBrowserProfiles, result),
@@ -67,6 +70,11 @@ export async function applySettingsUpdateSideEffects(args: {
     if (browserSessionsResult.status === 'rejected') {
       console.warn('[settings] failed to apply network proxy settings to browser sessions')
     }
+  }
+  if ('computerAwakeMode' in sanitizedArgs || 'keepComputerAwakeWhileAgentsRun' in sanitizedArgs) {
+    agentAwakeService?.setMode(
+      normalizeComputerAwakeMode(result.computerAwakeMode, result.keepComputerAwakeWhileAgentsRun)
+    )
   }
   const { getClaudeAgentViewService } = await import('../../claude/agent-view/agent-view-service')
   await getClaudeAgentViewService().reconcile(result)

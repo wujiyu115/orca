@@ -4,7 +4,6 @@ import { useTranslate } from '@/i18n/use-translate'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { RecoverableRenderErrorBoundary } from '@/components/error-boundaries/RecoverableRenderErrorBoundary'
 import { useActivityInboxAttention } from '@/components/activity/inbox/use-activity-inbox-dot'
-import { preloadActivityInbox } from '@/components/sidebar/sidebar-activity-body'
 import {
   APP_RAIL_ICON_SIZE,
   APP_RAIL_ICON_STROKE_WIDTH,
@@ -56,8 +55,6 @@ export function ActivityRailButton({
         // The button's name stays "Activity"; the dot's text describes it while it shows.
         aria-describedby={dotId}
         tabStop={tabStop}
-        onPointerEnter={preloadActivityInbox}
-        onFocus={preloadActivityInbox}
         onClick={onClick}
       />
     </RailItem>

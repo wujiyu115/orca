@@ -98,11 +98,7 @@ async function writableRootsConfig(
   connection: CodexVisualsConnection,
   input: { cwd: string; folder: string },
   report: (message: string, error: unknown) => void
-): Promise<{
-  threadConfig: Record<string, unknown> | null
-  configRead?: unknown
-  configReadFailed?: true
-}> {
+): Promise<{ threadConfig: Record<string, unknown> | null; configRead?: unknown }> {
   let configRead: unknown
   try {
     configRead = await connection.request(
@@ -112,7 +108,7 @@ async function writableRootsConfig(
     )
   } catch (error) {
     report('codex config/read failed; the chat folder is not a writable root', error)
-    return { threadConfig: null, configReadFailed: true }
+    return { threadConfig: null }
   }
   const roots = writableRootsOf(configRead)
   if (!roots) {
@@ -141,8 +137,6 @@ export async function prepareCodexThreadSkills(
   rootsTaken: boolean
   /** The `config/read` answer for `launch.cwd`, when this setup made one. */
   configRead?: unknown
-  /** True when this setup attempted `config/read` and it failed. */
-  configReadFailed?: true
 }> {
   const { visuals } = launch
   const roots = codexSkillRoots({

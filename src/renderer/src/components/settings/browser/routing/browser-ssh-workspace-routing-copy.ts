@@ -8,6 +8,6 @@ export function getBrowserSshWorkspaceRoutingTitle(t: Translate = translate): st
 export function getBrowserSshWorkspaceRoutingDescription(t: Translate = translate): string {
   return t(
     'settings.browser.sshWorkspaceRouting.rowDescription',
-    'Route traffic through the SSH host or this device.'
+    'Where browser traffic leaves from. Pages always render on this device.'
   )
 }

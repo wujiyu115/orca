@@ -21,9 +21,3 @@ export class QueuedMessageNotOwedError extends Error {
     this.name = 'QueuedMessageNotOwedError'
   }
 }
-
-export class QueuedMessageAdmissionUnavailableError extends Error {
-  constructor(cause: unknown) {
-    super('Queued message verification is temporarily unavailable.', { cause })
-  }
-}

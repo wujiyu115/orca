@@ -237,11 +237,7 @@ export function TabGroupHeaderStrip({
             style={{ ...RIGHT_TITLEBAR_SPACER_STYLE, width: reservedRightWidth }}
           />
         ) : reserveRightTitlebarSpace ? (
-          <div
-            data-window-controls-inset=""
-            className="shrink-0"
-            style={RIGHT_TITLEBAR_SPACER_STYLE}
-          />
+          <div className="shrink-0" style={RIGHT_TITLEBAR_SPACER_STYLE} />
         ) : null}
       </div>
       {trailing}

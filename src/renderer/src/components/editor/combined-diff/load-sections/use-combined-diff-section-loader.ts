@@ -232,7 +232,6 @@ export function useCombinedDiffSectionLoader({
                 operation,
                 originalContent: storedContent.originalContent,
                 modifiedContent: storedContent.modifiedContent,
-                bom: undefined,
                 loading: false,
                 error,
                 largeDiffRenderLimit,

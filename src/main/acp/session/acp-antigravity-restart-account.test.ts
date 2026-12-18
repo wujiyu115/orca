@@ -130,11 +130,11 @@ async function openAntigravityChat(prepare: () => Promise<AgyPreparedLogin>) {
 }
 
 it.each([
-  ['unknown holder', '?', 'unknown'],
-  ['different named holder', 'a', 'managed']
+  ['unknown holder', '?'],
+  ['different named holder', 'a']
 ])(
   'starts a restart continuation with the not-moved notice when restore fails with no switch (%s)',
-  async (_label, holder, route) => {
+  async (_label, holder) => {
     AGY_HOST_SELECTION.note({
       selectedAccountId: 'b',
       accounts: [
@@ -176,10 +176,6 @@ it.each([
         expect(await rig.submission(params.envelope.clientOperationId)).toMatchObject({
           dispatchState: 'accepted'
         })
-      })
-      expect(rig.store.getRecord(HOST_TEST_SESSION)?.launchedAccount).toMatchObject({
-        accountId: holder,
-        route
       })
       expect(notMoved).toEqual([
         { sessionId: HOST_TEST_SESSION, to: 'b', reason: 'restore failed' }

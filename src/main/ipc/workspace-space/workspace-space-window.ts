@@ -8,8 +8,6 @@ import { safelyRevealWindow } from '../../window/activation/focus-existing-windo
 import { isBackgroundLaunch } from '../../window/activation/foreground-activation-policy'
 import { normalizeExecutionHostId } from '../../../shared/execution-host/execution-host'
 import { isWorkspaceSpaceChange } from '../../../shared/workspace-disk-space/workspace-space-change'
-import { workspaceIdentityOf } from '../../../shared/window-ownership/window-claims'
-import { selectWorkspace } from '../../window/ownership/workspace-selection'
 import type { KeybindingOverrides } from '../../../shared/keybindings/types'
 import type { NativeSettingsProjection } from '../../core-desktop/native-settings-projection'
 
@@ -49,14 +47,8 @@ export function registerWorkspaceSpaceWindowHandlers(
   })
   ipc.handle(
     'workspaceSpace:revealWorktree',
-    async (event, worktreeId: unknown, hostId: unknown, change: unknown): Promise<void> => {
-      if (
-        !senderIs(event.sender, 'space') &&
-        (change === undefined || !isFullTrustUIRenderer(event.sender))
-      ) {
-        return
-      }
-      if (typeof worktreeId !== 'string' || !worktreeId) {
+    (event, worktreeId: unknown, hostId: unknown, change: unknown): void => {
+      if (!senderIs(event.sender, 'space') || typeof worktreeId !== 'string') {
         return
       }
       if (hostId !== undefined && typeof hostId !== 'string') {
@@ -67,19 +59,6 @@ export function registerWorkspaceSpaceWindowHandlers(
       }
       const executionHostId = normalizeExecutionHostId(hostId)
       if (hostId !== undefined && executionHostId === null) {
-        return
-      }
-      if (change !== undefined) {
-        const args = [worktreeId, executionHostId, change] as const
-        const delivered =
-          executionHostId &&
-          (await selectWorkspace(workspaceIdentityOf(executionHostId, worktreeId), {
-            focus: true,
-            deliver: (owner) => owner.webContents.send('workspaceSpace:revealWorktree', ...args)
-          }))
-        if (!delivered) {
-          throw new Error('Workspace owner unavailable')
-        }
         return
       }
       const main = mainWindow()

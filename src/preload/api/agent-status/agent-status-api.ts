@@ -54,7 +54,5 @@ export type AgentStatusApi = {
 
 export type AgentAwakeApi = {
   getStatus: () => Promise<ComputerAwakeStatus>
-  /** True where staying awake keeps the screen on whatever `keepScreenOn` says (Modern Standby). */
-  needsScreenOn: () => Promise<boolean>
   onChanged: (callback: (status: ComputerAwakeStatus) => void) => () => void
 }

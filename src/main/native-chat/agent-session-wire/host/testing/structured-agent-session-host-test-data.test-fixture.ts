@@ -175,7 +175,9 @@ export function hostTestRestingOptionsJournal(
 ) {
   return {
     reads: {
-      optionsContext: async () => ({ floor: null, goalSource: { goal: null, row: null } })
+      threadGoalSource: async () => ({ goal: null, row: null }),
+      contextUsage: async () => null,
+      contextFloor: async () => null
     },
     inputOrder: { hasInputs: () => false },
     visitItems: (visit: (itemId: string, sequence: number, body: AgentJournalItemBody) => void) =>

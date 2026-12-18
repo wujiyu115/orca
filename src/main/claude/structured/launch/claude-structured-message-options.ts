@@ -18,10 +18,6 @@ import {
 import { claudeStartedUnechoedSend } from '../turns/claude-command-lifecycle'
 import { claudeExecutionObservations } from '../turns/claude-structured-execution-observations'
 import { dispatchClaudeTurn } from '../dispatch/claude-structured-dispatch'
-import {
-  syncClaudeTurnBackgroundCompaction,
-  type ClaudeDispatchDeps
-} from './claude-background-compaction'
 import type { StructuredAgentSessionAdapter } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import type { AgentSessionExecutionOptions } from '../../../../shared/agent-session/options/protocol/agent-session-execution-options'
 import { AgentSessionOptionRejectedError } from '../../../native-chat/agent-session-wire/options/structured-agent-session-option-error'
@@ -253,12 +249,9 @@ async function backgroundClaudeWorkForSteer(
 export async function dispatchClaudeMessage(
   session: ClaudeSession,
   input: Parameters<StructuredAgentSessionAdapter['dispatch']>[0],
-  timeoutOrDeps?: number | ClaudeDispatchDeps,
-  loggerArg?: StructuredAgentSessionLogger
+  timeoutMs: number | undefined,
+  logger: StructuredAgentSessionLogger = defaultLogger
 ): ReturnType<StructuredAgentSessionAdapter['dispatch']> {
-  const deps = typeof timeoutOrDeps === 'object' ? timeoutOrDeps : undefined
-  const timeoutMs = typeof timeoutOrDeps === 'number' ? timeoutOrDeps : deps?.requestTimeoutMs
-  const logger = loggerArg ?? deps?.logger ?? defaultLogger
   let ranOptions: Record<string, string> = {}
   const outcome = await dispatchClaudeTurn(session, input, async () => {
     try {
@@ -277,11 +270,12 @@ export async function dispatchClaudeMessage(
       }
       // Input joining a running turn runs on the choices Claude already has;
       // new choices apply at the next new turn.
-      const freshTurn =
-        !session.translator?.openTurnHasInputWork &&
-        !session.translator?.commandTurnId &&
-        !claudeStartedUnechoedSend(session)
-      const messageOptions = freshTurn ? input.executionOptions : undefined
+      const messageOptions =
+        session.translator?.openTurnHasInputWork ||
+        session.translator?.commandTurnId ||
+        claudeStartedUnechoedSend(session)
+          ? undefined
+          : input.executionOptions
       // Claude's refusal mode is no choice of the chat's, so any input moves it to the fallback.
       await (messageOptions !== undefined
         ? applyClaudeMessageOptions(session, messageOptions, timeoutMs, input.signal)
@@ -289,15 +283,6 @@ export async function dispatchClaudeMessage(
           waitForPromiseWithSignal(applyKeptClaudeModeOwed(session, timeoutMs), input.signal).then(
             () => applyClaudeFullAccessFallback(session, timeoutMs, input.signal)
           ))
-      if (freshTurn) {
-        await syncClaudeTurnBackgroundCompaction({
-          session,
-          backgroundCompaction: deps?.backgroundCompaction,
-          timeoutMs,
-          logger,
-          signal: input.signal
-        })
-      }
       input.signal?.throwIfAborted()
       await input.beforeDispatch?.()
       input.onExecutionSnapshot?.()

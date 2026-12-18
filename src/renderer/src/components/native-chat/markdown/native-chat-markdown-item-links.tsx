@@ -1,12 +1,6 @@
 // An agent's `[words](item:<n>)` in a chat whose home is a bot's or a group's: the words open that
 // item (botItemPanel picks the panel). In any other chat they stay plain words: no item opens there.
-import {
-  createContext,
-  useContext,
-  type ComponentPropsWithoutRef,
-  type ElementType,
-  type KeyboardEvent
-} from 'react'
+import type { ComponentPropsWithoutRef, ElementType, KeyboardEvent } from 'react'
 import type { Components, ExtraProps } from 'react-markdown'
 import type { CommentMarkdownExtension } from '@/components/comment-markdown/CommentMarkdown'
 import { openBotItemNumber, runBotItemLinkOpen } from '@/components/bots/items/bot-item-open'
@@ -17,7 +11,6 @@ import { sayBotItemNotOpened } from '@/lib/bot-link-open'
 import type { BotRef } from '@/lib/bot-hosts'
 import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import type { Bot } from '../../../../../shared/bot-types'
 import type { BotGroup } from '../../../../../shared/bots/bot-group'
 import { botOfHomeWorkspace } from '../../../../../shared/bots/bot-homes'
 import { botItemReferenceNumber } from '../../../../../shared/bots/bot-item-references'
@@ -56,15 +49,12 @@ function chatGroup(
   return botOfHomeWorkspace(onHost, workspaceId)
 }
 
-// Activity floats over an unrelated workspace, even when the item belongs to another computer.
-export const ActivityItemLinkBotContext = createContext<Bot | null>(null)
-
-function openChatItem(home: { bot: BotRef; group: boolean }, number: number, always?: Bot): void {
+function openChatItem(home: { bot: BotRef; group: boolean }, number: number): void {
   void runBotItemLinkOpen(
     [home.bot.hostId, home.bot.id, 'item', number],
     async (signal, openPage) =>
       sayBotItemNotOpened(
-        await openBotItemNumber(home, number, openPage, { signal, always }),
+        await openBotItemNumber(home, number, openPage, { signal }),
         home.bot.hostId
       )
   )
@@ -78,14 +68,12 @@ export function createNativeChatItemLinkExtension(
 ): Pick<CommentMarkdownExtension, 'remarkPlugins' | 'sanitizeAttributes' | 'components'> {
   const Span: ElementType = span ?? 'span'
   function ItemLink({ number, children }: { number: number; children: React.ReactNode }) {
-    const activityBot = useContext(ActivityItemLinkBotContext)
     const owner = useNativeChatVisualOwner()
     const activeWorktreeId = useAppStoreKey('activeWorktreeId', (activeWorktreeId) =>
-      activityBot || owner ? null : activeWorktreeId
+      owner ? null : activeWorktreeId
     )
     const workspaceId = owner?.worktreeId ?? activeWorktreeId
-    const chatBot = useBotForChat(owner, activeWorktreeId)
-    const bot = activityBot ?? chatBot
+    const bot = useBotForChat(owner, activeWorktreeId)
     // Only a folder workspace can be a group's room, so no other chat reads the list; subscribed,
     // so a link drawn before it loads becomes one when it does.
     const rooms = useBotsEnabled() && parseWorkspaceKey(workspaceId ?? '')?.type === 'folder'
@@ -98,7 +86,7 @@ export function createNativeChatItemLinkExtension(
     if (!home) {
       return <>{children}</>
     }
-    const open = (): void => openChatItem(home, number, activityBot ?? undefined)
+    const open = (): void => openChatItem(home, number)
     return (
       <a
         role="link"

@@ -57,7 +57,11 @@ import { botPeoplePicker } from '../../../../shared/bots/bot-chat-people'
 
 const SHARED = { id: 'bot-shared', folderWorkspaceId: 'home-shared' }
 const OTHER = { id: 'bot-other', folderWorkspaceId: 'home-other' }
-const SCOPE: BotShareCallerScope = { kind: 'bot-share', botId: SHARED.id, accountId: 'acct-alice' }
+const SCOPE: BotShareCallerScope = {
+  kind: 'bot-share',
+  botId: SHARED.id,
+  accountId: 'acct-alice'
+}
 const alice: BotRequestAsker = {
   kind: 'person',
   source: 'orca',
@@ -82,8 +86,7 @@ const ids = {
   mixedChat: chat(5),
   bobsChat: chat(6),
   unrecordedChat: chat(7),
-  alicesOtherBotChat: chat(8),
-  deletedChat: chat(9)
+  alicesOtherBotChat: chat(8)
 }
 const SESSIONS: { id: string; bot: typeof SHARED; actsFor: BotRequestAsker[] | null }[] = [
   { id: ids.alicesChat, bot: SHARED, actsFor: [alice] },
@@ -192,9 +195,6 @@ beforeEach(() => {
       // Every chat on the host, as the owner's own stream carries them.
       subscribeStatus: ({ emit }: { emit: (event: unknown) => void }) => {
         const summary = (sessionId: string) => ({ sessionId, agent: 'claude' })
-        // Removal tombstones replay ahead of a reconnecting reader's snapshot: closed chats still on
-        // record, and one deleted while the reader was away.
-        emit({ type: 'removed', sessionIds: [ids.deletedChat, ...SESSIONS.map(({ id }) => id)] })
         emit({
           type: 'snapshot',
           sessions: SESSIONS.map(({ id }) => summary(id)),
@@ -204,9 +204,6 @@ beforeEach(() => {
         for (const { id } of SESSIONS) {
           emit({ type: 'status', session: summary(id) })
         }
-        // Out of scope with its record kept, a chat this stream was sent still leaves it.
-        workspaceOf.set(ids.alicesChat, folderWorkspaceKey(OTHER.folderWorkspaceId))
-        emit({ type: 'removed', sessionIds: SESSIONS.map(({ id }) => id) })
         return () => {}
       }
     } as unknown as StructuredAgentSessionHost
@@ -344,8 +341,7 @@ const StatusEvent = z.discriminatedUnion('type', [
     conversationNames: z.array(Session),
     namingActiveSessionIds: z.array(z.string())
   }),
-  z.object({ type: z.literal('status'), session: Session }),
-  z.object({ type: z.literal('removed'), sessionIds: z.array(z.string()) })
+  z.object({ type: z.literal('status'), session: Session })
 ])
 
 async function streamStatus(): Promise<string[]> {
@@ -362,9 +358,7 @@ async function streamStatus(): Promise<string[]> {
                 ...event.conversationNames.map((note) => `name:${note.sessionId}`),
                 ...event.namingActiveSessionIds.map((sessionId) => `naming:${sessionId}`)
               ]
-            : event.type === 'status'
-              ? [`status:${event.session.sessionId}`]
-              : event.sessionIds.map((sessionId) => `removed:${sessionId}`))
+            : [`status:${event.session.sessionId}`])
         )
       }
     },
@@ -722,12 +716,14 @@ describe('the share guard', () => {
     expect(errorCode(await call('bots.chats.seen', undefined))).toBe('forbidden')
   })
 
-  it('streams a teammate the status and removals of every chat of the shared agent alone', async () => {
+  it('streams a teammate the status of every chat of the shared agent alone', async () => {
     const theirs = SESSIONS.filter((session) => session.bot === SHARED).map((session) => session.id)
-    const frames = ['removed', 'snapshot', 'name', 'naming', 'status', 'removed']
-    const live = frames.flatMap((kind) => theirs.map((id) => `${kind}:${id}`))
-    // A replayed removal hides another bot's closed chat but still clears a deleted chat's row.
-    expect(await streamStatus()).toEqual([`removed:${ids.deletedChat}`, ...live])
+    expect(await streamStatus()).toEqual([
+      ...theirs.map((id) => `snapshot:${id}`),
+      ...theirs.map((id) => `name:${id}`),
+      ...theirs.map((id) => `naming:${id}`),
+      ...theirs.map((id) => `status:${id}`)
+    ])
   })
 
   it('gives a teammate the shared bot’s roster line with where it is linked, without its SOUL.md', async () => {

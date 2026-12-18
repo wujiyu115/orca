@@ -4,7 +4,6 @@ import { ImageFadeIn } from '../../components/motion/ImageFadeIn'
 import { spacing, typography, pressedStyle } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { MobileLoadErrorState } from '../../components/feedback/MobileStateView'
-import type { MarkdownImageLayout } from '../../components/markdown/blocks/mobile-markdown-blocks'
 import { MobileImageViewer } from '../media/presentation/MobileImageViewer'
 import { MobileImageViewerActions } from '../../session/native-chat/visual/MobileImageViewerActions'
 import type { MobileFilePreviewRpcSender } from '../preview/mobile-file-preview-operations'
@@ -13,9 +12,6 @@ import { loadMarkdownPreviewImage } from './mobile-markdown-image-source'
 import { translate } from '../../i18n/mobile-i18n'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 
-/** Holds a row image's place while it loads when its HTML gave no width. */
-const INLINE_PLACEHOLDER_WIDTH = 64
-
 type Props = {
   client: MobileFilePreviewRpcSender | null
   connected?: boolean
@@ -23,9 +19,6 @@ type Props = {
   documentPath: string
   href: string
   alt: string
-  /** The HTML's `width`; otherwise the image's own, never wider than the text. */
-  width?: number
-  layout?: MarkdownImageLayout
 }
 
 export function MobileMarkdownPreviewImage({
@@ -34,15 +27,13 @@ export function MobileMarkdownPreviewImage({
   worktreeId,
   documentPath,
   href,
-  alt,
-  width,
-  layout
+  alt
 }: Props) {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const [load, setLoad] = useState<{ uri?: string; error?: string }>({})
   const [attempt, setAttempt] = useState(0)
-  const [size, setSize] = useState<{ width: number; height: number } | null>(null)
+  const [aspectRatio, setAspectRatio] = useState(16 / 9)
   const [expanded, setExpanded] = useState(false)
   const clientRef = useRef(client)
   const connectedRef = useRef(connected)
@@ -56,9 +47,8 @@ export function MobileMarkdownPreviewImage({
     setAttempt((value) => value + 1)
   })
   useEffect(() => {
-    // Skip image RPCs (remote images come through the host too) while disconnected so they do not
-    // park and duplicate on reconnect.
-    if (!connectedRef.current) {
+    // Skip workspace image RPCs while disconnected so they do not park and duplicate on reconnect.
+    if (!connectedRef.current && !/^https?:\/\//i.test(href)) {
       return
     }
     let cancelled = false
@@ -68,9 +58,9 @@ export function MobileMarkdownPreviewImage({
           setLoad({ uri })
           Image.getSize(
             uri,
-            (naturalWidth, naturalHeight) => {
-              if (!cancelled && naturalWidth > 0 && naturalHeight > 0) {
-                setSize({ width: naturalWidth, height: naturalHeight })
+            (width, height) => {
+              if (!cancelled && width > 0 && height > 0) {
+                setAspectRatio(width / height)
               }
             },
             () => {}
@@ -93,57 +83,32 @@ export function MobileMarkdownPreviewImage({
     }
   }, [worktreeId, documentPath, href, attempt])
 
-  const inline = layout?.inline === true
-  const onOpenLink = layout?.onPress
-  const label = alt || t('files.markdownPreviewImage.imageLabel', 'Markdown image')
-  const drawnWidth = width ?? size?.width
-  const retry = (): void => {
-    setLoad({})
-    setAttempt((value) => value + 1)
-  }
-  if (inline && load.error) {
-    // A badge that can't load reads as its alt text, as GitHub shows it; a tap opens its link or retries.
-    return (
-      <Text
-        style={[styles.caption, onOpenLink && styles.link]}
-        onPress={onOpenLink ?? retry}
-        accessibilityRole={onOpenLink ? 'link' : 'button'}
-        accessibilityHint={onOpenLink ? undefined : t('common.retry', 'Retry')}
-      >
-        {label}
-      </Text>
-    )
-  }
   return (
-    <View
-      style={[
-        styles.frame,
-        inline
-          ? { width: drawnWidth ?? INLINE_PLACEHOLDER_WIDTH, maxWidth: '100%' }
-          : { width: '100%', maxWidth: load.error ? undefined : drawnWidth },
-        layout?.centered && styles.centered
-      ]}
-    >
+    <View style={styles.frame}>
       {load.error ? (
-        <MobileLoadErrorState error={load.error} onRetry={retry} />
+        <MobileLoadErrorState
+          error={load.error}
+          onRetry={() => {
+            setLoad({})
+            setAttempt((value) => value + 1)
+          }}
+        />
       ) : (
         <Pressable
           style={({ pressed }) => pressed && pressedStyle}
           disabled={!load.uri}
-          onPress={onOpenLink ?? (() => setExpanded(true))}
-          accessibilityRole={onOpenLink ? 'link' : 'button'}
+          onPress={() => setExpanded(true)}
+          accessibilityRole="button"
           accessibilityLabel={
-            onOpenLink
-              ? label
-              : alt
-                ? t('files.markdownPreviewImage.expandImage', 'Expand {{alt}}', { alt })
-                : t('files.markdownPreviewImage.expandFallback', 'Expand image')
+            alt
+              ? t('files.markdownPreviewImage.expandImage', 'Expand {{alt}}', { alt })
+              : t('files.markdownPreviewImage.expandFallback', 'Expand image')
           }
         >
           <ImageFadeIn
             uri={load.uri}
-            aspectRatio={size ? size.width / size.height : undefined}
-            accessibilityLabel={label}
+            aspectRatio={aspectRatio}
+            accessibilityLabel={alt || t('files.markdownPreviewImage.imageLabel', 'Markdown image')}
             onError={() =>
               setLoad({
                 error: translate('files.markdownPreviewImage.loadFailed', 'Unable to load image')
@@ -152,18 +117,11 @@ export function MobileMarkdownPreviewImage({
           />
         </Pressable>
       )}
-      {alt && !inline ? (
-        <Text
-          style={[styles.caption, load.error && onOpenLink && styles.link]}
-          onPress={load.error ? onOpenLink : undefined}
-        >
-          {alt}
-        </Text>
-      ) : null}
+      {alt ? <Text style={styles.caption}>{alt}</Text> : null}
       {expanded && load.uri ? (
         <MobileImageViewer
           uri={load.uri}
-          label={label}
+          label={alt || t('files.markdownPreviewImage.imageLabel', 'Markdown image')}
           actions={MobileImageViewerActions}
           onClose={() => setExpanded(false)}
         />
@@ -174,7 +132,5 @@ export function MobileMarkdownPreviewImage({
 
 const stylesSheet = themedStyleSheet((colors) => ({
   frame: { gap: spacing.xs },
-  centered: { alignSelf: 'center' },
-  caption: { color: colors.textSecondary, fontSize: typography.metaSize },
-  link: { textDecorationLine: 'underline', textDecorationColor: colors.textMuted }
+  caption: { color: colors.textSecondary, fontSize: typography.metaSize }
 }))

@@ -40,8 +40,7 @@ function mentionNode(value: string): { type: string; value: string } {
   return { type: 'mention', value }
 }
 
-/** The tree MobileMarkdown draws; with `visuals`, directive lines become placeholders. With
- *  `documentImages`, a file's own HTML images stay images (see parseMobileMarkdownTree). */
+/** The tree MobileMarkdown draws; with `visuals`, directive lines become placeholders. */
 export function useMobileMarkdownTree(
   text: string,
   visuals: boolean,
@@ -53,8 +52,7 @@ export function useMobileMarkdownTree(
     githubRepo,
     slackMentions = false,
     slackPeople = null
-  }: MobileMarkdownTreeLinks,
-  documentImages = false
+  }: MobileMarkdownTreeLinks
 ): {
   root: Root
   directives: NativeChatVisualDirective[]
@@ -86,19 +84,12 @@ export function useMobileMarkdownTree(
   // Streaming text grows a little each frame; blocks it finished earlier are not parsed again.
   const cache = useRef<MobileMarkdownTreeCache | null>(null)
   const root = useMemo(() => {
-    const parsed = parseGrowingMobileMarkdownTree(
-      cache.current,
-      source,
-      growing,
-      chatMath,
-      link,
-      documentImages
-    )
+    const parsed = parseGrowingMobileMarkdownTree(cache.current, source, growing, chatMath, link)
     // Safe if this render is discarded: a later parse reuses the cache only for text it prefixes.
     // react-doctor-disable-next-line react-doctor/no-ref-current-in-render
     cache.current = parsed.cache
     return parsed.root
-  }, [source, growing, chatMath, link, documentImages])
+  }, [source, growing, chatMath, link])
   return {
     root,
     directives: visualLines?.directives ?? NO_DIRECTIVES,

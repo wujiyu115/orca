@@ -91,14 +91,12 @@ export function createStructuredAgentSessionTabSurface(
         | 'listConversations'
         | 'listVisibleSessionIds'
         | 'isSessionTabVisible'
-        | 'isSessionInBackground'
       >
     }
   },
   sessions: TabSessions,
   delivery: Pick<
     StructuredAgentSessionClientDelivery,
-    | 'closeSession'
     | 'forgetStatus'
     | 'publishStatus'
     | 'publishSavedStatusGroup'
@@ -205,38 +203,18 @@ export function createStructuredAgentSessionTabSurface(
       delivery.publishStatus(sessionId)
       // Tab visibility and handle closure jointly determine status-row lifetime.
       if (!visible && !sessions.get(sessionId)?.child) {
-        const removed =
-          !options?.background &&
-          !sessions.has(sessionId) &&
-          removeClosedChatStatus(host.deps.store, delivery, sessionId)
-        if (!removed) {
+        const record =
+          !options?.background && !sessions.has(sessionId)
+            ? host.deps.store.getConversation(sessionId)
+            : null
+        if (record) {
+          delivery.removeStatus([{ sessionId, agent: record.provider }])
+        } else {
           delivery.forgetStatus(sessionId)
         }
       }
-    },
-    /** Closing a chat with neither a tab nor a background run removes its row; before
-     *  `closeSession`, so that close skips `revokeLive` while still cancelling queued publishes. */
-    closeSession: ((sessionId, options) => {
-      if (!options.listed && !host.deps.store.isSessionInBackground(sessionId)) {
-        removeClosedChatStatus(host.deps.store, delivery, sessionId)
-      }
-      delivery.closeSession(sessionId, options)
-    }) satisfies StructuredAgentSessionClientDelivery['closeSession']
+    }
   }
-}
-
-/** A closed chat with no tab leaves every reader's status list; false once its record is gone. */
-function removeClosedChatStatus(
-  store: Pick<AgentSessionRecordStore, 'getConversation'>,
-  delivery: Pick<StructuredAgentSessionClientDelivery, 'removeStatus'>,
-  sessionId: string
-): boolean {
-  const record = store.getConversation(sessionId)
-  if (!record) {
-    return false
-  }
-  delivery.removeStatus([{ sessionId, agent: record.provider }])
-  return true
 }
 
 function notifyTabHidden(

@@ -151,7 +151,6 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
           active: false
         }
       },
-      needsScreenOn: async () => false,
       onChanged: () => noopUnsubscribe
     }
   }

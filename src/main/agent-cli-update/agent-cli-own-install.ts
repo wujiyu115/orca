@@ -41,8 +41,6 @@ export type AgentCliUpdateSettings = LaunchEnvironmentSettings &
 export type ManagedPackage = Omit<MiseTool, 'installedVersion'> & {
   /** Absent when the manager names the command itself, so versions needn't match to prove it. */
   installedVersion?: string
-  /** The manager's shim dispatches this command directly, so it always owns the plan and release check. */
-  ownsCommand?: true
 }
 
 export type OwnAgentCli = {
@@ -139,7 +137,7 @@ export async function findOwnAgentCli(
             pathEnv: effectivePathEnv,
             ...(homePath ? { homePath } : {})
           }))
-  const volta = await voltaShim(agent, program, programRealPath ?? '', env)
+  const volta = await voltaShim(program, programRealPath ?? '', env)
   const realPath =
     (volta && (await packagedFile(volta.target))) ??
     (await installedFile(program, programRealPath, findMise, env))

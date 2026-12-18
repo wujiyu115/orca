@@ -38,8 +38,7 @@ export const MENU_ROWS_PER_GROUP = 10
 export type MobileComposerStructuredCatalog = {
   /** What the session reported for its `/` menu; undefined until read or on an older host. */
   reported: readonly AgentSessionSlashCommand[] | undefined
-  /** Undefined until the host reports which conversation commands it runs. */
-  conversationCommands: readonly AgentSessionConversationCommand[] | undefined
+  conversationCommands: readonly AgentSessionConversationCommand[]
   compactInstructions?: boolean
   /** `/mcp` opens the chat's MCP tray. */
   mcpPanel?: boolean

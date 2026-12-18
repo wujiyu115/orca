@@ -8,7 +8,6 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 import { useActiveEditorTransientDraft } from './active-diff-comment-drafts'
-import { DiffCommentQuote } from './DiffCommentQuote'
 
 // Render note cards in per-zone React roots; keep persisted DiffComment names while UI says Note to distinguish PR review comments.
 
@@ -266,7 +265,11 @@ export function DiffCommentCard({
         </div>
 
         {/* Quote Block */}
-        <DiffCommentQuote quote={quote} />
+        {quote ? (
+          <div className="orca-diff-comment-quote">
+            <div className="orca-diff-comment-quote-text">{quote}</div>
+          </div>
+        ) : null}
 
         {/* Body or Edit Mode */}
         {editing ? (

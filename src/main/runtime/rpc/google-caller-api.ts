@@ -23,8 +23,7 @@ type GoogleCaller = { botToken?: string; callerSessionId?: string }
 export async function googleApiForCaller(
   params: GoogleCaller & { account?: string },
   context: RpcContext,
-  gmailRefs: readonly (string | undefined)[] = [],
-  beforeRequestSignal?: AbortSignal
+  gmailRefs: readonly (string | undefined)[] = []
 ): Promise<GoogleApi> {
   const refusal = readGoogleRefusal(context.runtime, params.botToken, context.pairedDeviceId)
   if (refusal) {
@@ -37,9 +36,7 @@ export async function googleApiForCaller(
         () => callerGoogleAccounts(params, context)
       )
   return googleApi(
-    await googleCallerAccount(linked ? { ...params, account: linked } : params, context),
-    undefined,
-    beforeRequestSignal
+    await googleCallerAccount(linked ? { ...params, account: linked } : params, context)
   )
 }
 

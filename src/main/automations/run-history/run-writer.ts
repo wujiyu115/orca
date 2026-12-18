@@ -15,14 +15,11 @@ type DurableWrite<T extends (...args: never[]) => unknown> = (
   ...args: Parameters<T>
 ) => Promise<ReturnType<T>>
 
-export type OnRunAccepted = (run: AutomationRun) => void
-
 export type AutomationRunWriter = {
   createRun: DurableWrite<Store['createAutomationRun']>
   updateRun: DurableWrite<Store['updateAutomationRun']>
   commitRun: (
-    result: AutomationDispatchResult,
-    onAccepted?: OnRunAccepted
+    result: AutomationDispatchResult
   ) => Promise<{ run: AutomationRun; committed: boolean }>
   repeatSkip: DurableWrite<Store['recordRepeatedAutomationSkip']>
   foldEvent: DurableWrite<Store['foldAutomationEvent']>
@@ -65,22 +62,15 @@ export function createAutomationRunWriter(
     }
     return run
   }
-  const commitRun: AutomationRunWriter['commitRun'] = async (result, onAccepted) => {
+  const commitRun = async (
+    result: AutomationDispatchResult
+  ): Promise<{ run: AutomationRun; committed: boolean }> => {
     const run = store.updateAutomationRun(result)
     // Skip flushing only when an ignored result's run state is already durable on disk.
-    const ignored = automationRunResultIgnored(run)
-    if (ignored && !isAutomationRunUnflushed(run)) {
+    if (automationRunResultIgnored(run) && !isAutomationRunUnflushed(run)) {
       return { run, committed: false }
     }
     markAutomationRunUnflushed(run)
-    // A retry can flush this run without the original result. Deliver its notice when accepted.
-    if (!ignored && onAccepted) {
-      try {
-        onAccepted(run)
-      } catch (error) {
-        console.warn('[automations] failed to notify about accepted run:', error)
-      }
-    }
     await store.flushPendingOrThrowAsync({ drainToStableGeneration: false, trackedOnly: true })
     const committed = clearAutomationRunUnflushed(run)
     if (committed) {

@@ -26,7 +26,6 @@ import {
   type ComputerAwakeMode,
   type ComputerAwakeStatus
 } from '../../../../shared/app-lifecycle/computer-awake-mode'
-import { KeepScreenOnMenuItem } from './KeepScreenOnMenuItem'
 import { STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS } from './composition/status-bar-context-menu-policy'
 import { appStoreActions } from '@/store/actions'
 
@@ -184,8 +183,6 @@ export function CaffeinateStatusSegment(): React.JSX.Element | null {
             </span>
           </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
-        <DropdownMenuSeparator />
-        <KeepScreenOnMenuItem awakeOff={mode === 'off'} />
       </DropdownMenuContent>
     </DropdownMenu>
   )

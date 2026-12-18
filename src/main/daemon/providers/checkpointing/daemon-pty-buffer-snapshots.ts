@@ -100,7 +100,7 @@ export abstract class DaemonPtyBufferSnapshots extends DaemonPtySessionControl {
     liveSnapshot: NonNullable<GetSnapshotResult['snapshot']>,
     scrollbackRows?: number
   ): Promise<NonNullable<GetSnapshotResult['snapshot']>> {
-    if (!this.historyManager?.hasWriter(sessionId) || !this.historyReader) {
+    if (!this.historyManager || !this.historyReader) {
       return liveSnapshot
     }
     // Reject redundant compaction work rather than growing a queue behind stalled history I/O.
@@ -174,8 +174,7 @@ export abstract class DaemonPtyBufferSnapshots extends DaemonPtySessionControl {
     liveSnapshot: NonNullable<GetSnapshotResult['snapshot']>,
     scrollbackRows?: number
   ): Promise<NonNullable<GetSnapshotResult['snapshot']>> {
-    // A writer can disappear while queued. Leave pending output for the next successful attach or Sleep.
-    if (!this.historyManager?.hasWriter(sessionId) || !this.historyReader) {
+    if (!this.historyReader) {
       return liveSnapshot
     }
     try {

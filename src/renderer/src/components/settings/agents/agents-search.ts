@@ -5,11 +5,11 @@ import {
   getClaudeSubagentNavigationSearchKeywords
 } from './behavior/claude-subagent-navigation-copy'
 import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
-import { AGENT_AWAKE_SEARCH_ENTRY_ID, getAgentAwakeSearchEntry } from './behavior/agent-awake-copy'
 import {
-  getKeepScreenOnSearchEntry,
-  KEEP_SCREEN_ON_SEARCH_ENTRY_ID
-} from './behavior/keep-screen-on-copy'
+  getAgentAwakeDescription,
+  getAgentAwakeSearchKeywords,
+  getAgentAwakeTitle
+} from './behavior/agent-awake-copy'
 import {
   getAgentGeneratedTabTitlesDescription,
   getAgentGeneratedTabTitlesSearchKeywords,
@@ -111,6 +111,7 @@ type AgentsPaneSearchOptions = {
   includeAgentCacheTimerDuration?: boolean
 }
 
+const AGENT_AWAKE_SEARCH_ENTRY_ID = 'agent-awake'
 const DELETE_AGENT_HISTORY_SEARCH_ENTRY_ID = 'delete-agent-history'
 const DELETE_ORCA_CHATS_SEARCH_ENTRY_ID = 'delete-orca-chats'
 const AGENT_CHAT_CHOICE_SEARCH_ENTRY_ID = 'agent-chat-choice'
@@ -238,8 +239,12 @@ const getAllAgentsPaneSearchEntries = createLocalizedCatalog(() => [
     description: getAgentGeneratedTabTitlesDescription(),
     keywords: getAgentGeneratedTabTitlesSearchKeywords()
   },
-  getAgentAwakeSearchEntry(),
-  getKeepScreenOnSearchEntry(),
+  {
+    title: getAgentAwakeTitle(),
+    id: AGENT_AWAKE_SEARCH_ENTRY_ID,
+    description: getAgentAwakeDescription(),
+    keywords: getAgentAwakeSearchKeywords()
+  },
   getDefaultAgentSearchEntry(),
   {
     targetSectionId: AGENT_PERMISSIONS_SECTION_ID,
@@ -284,7 +289,6 @@ export function getAgentsPaneSearchEntries({
 }: AgentsPaneSearchOptions = {}) {
   const hiddenRules: readonly (readonly [boolean, string])[] = [
     [!includeAgentAwake, AGENT_AWAKE_SEARCH_ENTRY_ID],
-    [!includeAgentAwake, KEEP_SCREEN_ON_SEARCH_ENTRY_ID],
     [!includeDeleteAgentHistory, DELETE_AGENT_HISTORY_SEARCH_ENTRY_ID],
     [!includeDeleteAgentHistory, DELETE_ORCA_CHATS_SEARCH_ENTRY_ID],
     [!includeAgentChatChoice, AGENT_CHAT_CHOICE_SEARCH_ENTRY_ID],

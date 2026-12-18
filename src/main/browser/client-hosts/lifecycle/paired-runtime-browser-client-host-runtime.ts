@@ -231,9 +231,8 @@ export async function startPairedRuntimeBrowserClientHost(options: {
     ...authorityIdentity
   })
   const previous = clientHostRouteIdentities.get(options.environment.id)
-  // An in-flight cookie clear uses object identity to detect route replacement.
+  clientHostRouteIdentities.set(options.environment.id, routeIdentity)
   if (JSON.stringify(previous) !== JSON.stringify(routeIdentity)) {
-    clientHostRouteIdentities.set(options.environment.id, routeIdentity)
     notifyRouteProfilesChanged()
   }
   return authority

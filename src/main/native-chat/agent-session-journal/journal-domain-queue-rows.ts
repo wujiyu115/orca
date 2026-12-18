@@ -48,7 +48,12 @@ export function journalDomainQueueRow(
   return row ? readJournalDomainQueueRow(target.sessionId, row) : null
 }
 
-export { journalDomainAdmittedPersonal } from './queued-messages/queued-message-table'
+/** Whether an attempt admitted from this selected current card counts as the person's own input. */
+export function journalDomainAdmittedPersonal(
+  card: Pick<QueuedMessageRow, 'body' | 'unattended'>
+): boolean {
+  return card.unattended !== true && card.body.from === undefined
+}
 
 function commandTurnItemId(card: QueuedMessageRow): string | null {
   return card.state === 'returned' && card.body.command && card.consumedAs !== null

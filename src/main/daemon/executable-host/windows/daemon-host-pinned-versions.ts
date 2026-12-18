@@ -13,7 +13,7 @@ export type PinnedDaemonVersionsEvidence =
   | { status: 'complete'; versionLiveness: ReadonlyMap<string, ProcessLivenessVerdict> }
   | { status: 'unverifiable'; reason: string }
 
-import { TERMINAL_HOST_PID_FILE_RE } from '../../../pty/rust-pty-host/rust-pty-host-pid-files'
+const TERMINAL_HOST_PID_FILE = 'pty-host-v1.pid'
 
 function extractRelocatedHostVersion(binaryPath: string): string | null {
   return (
@@ -57,7 +57,7 @@ export function collectPinnedDaemonVersions(runtimeDir: string): PinnedDaemonVer
     if (!entry.isFile()) {
       continue
     }
-    const isHostPin = TERMINAL_HOST_PID_FILE_RE.test(entry.name)
+    const isHostPin = entry.name === TERMINAL_HOST_PID_FILE
     if (!isHostPin && !/^daemon-v\d+\.pid$/.test(entry.name)) {
       continue
     }
@@ -122,14 +122,14 @@ export async function recheckPinnedDaemonVersions(
   } catch {
     return { status: 'unverifiable', reason: 'the daemon runtime directory could not be read' }
   }
-  for (const name of allNames.filter((n) => TERMINAL_HOST_PID_FILE_RE.test(n))) {
+  if (allNames.includes(TERMINAL_HOST_PID_FILE)) {
     const hostPin = parseTerminalHostPin(
-      await readFile(join(runtimeDir, name), 'utf8').catch(() => '')
+      await readFile(join(runtimeDir, TERMINAL_HOST_PID_FILE), 'utf8').catch(() => '')
     )
     if (!hostPin) {
       return {
         status: 'unverifiable',
-        reason: `the terminal host pid file is unreadable: ${name}`
+        reason: `the terminal host pid file is unreadable: ${TERMINAL_HOST_PID_FILE}`
       }
     }
     if (hostPin.version !== null) {

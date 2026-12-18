@@ -2,7 +2,6 @@ import { useContext, useState } from 'react'
 import { Text, View } from 'react-native'
 import { Timer } from 'lucide-react-native'
 import { approvalRecordTool } from '../../../../../../src/shared/agent-session/requests/prompts/agent-session-approval-tool'
-import { workerApprovalOfferedDecisions } from '../../../../../../src/shared/orchestration/approvals/worker-approval-payload'
 import { workerApprovalTimeLeft } from '../../../../../../src/shared/orchestration/approvals/worker-approval-time-left'
 import { useNow } from '../../../../hooks/use-now'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
@@ -79,8 +78,7 @@ function useWorkerApprovalCard(
   if (!approvals || !entry) {
     return { card: null, strip: null }
   }
-  const { approvalId, summary } = entry.approval
-  const offeredActions = workerApprovalOfferedDecisions(entry.approval)
+  const { approvalId, allowedActions, summary } = entry.approval
   const tool = approvalRecordTool(summary.tool, summary.title)
   // Without a named tool the title is the agent's own sentence ("Run a command?").
   const title = summary.tool
@@ -109,25 +107,10 @@ function useWorkerApprovalCard(
           toolName: tool,
           ...(summary.reason ? { decisionReason: summary.reason } : {}),
           ...(summary.detail ? { detail: summary.detail } : {}),
-          options: offeredActions.map((decision) =>
+          options: allowedActions.map((decision) =>
             decision === 'allow'
-              ? {
-                  label: t('chat.workerApproval.allow', 'Allow'),
-                  send: decision,
-                  intent: 'allow_once'
-                }
-              : decision === 'allowForSession'
-                ? {
-                    label: t('chat.approval.allowForSession', 'Allow for this session'),
-                    send: decision,
-                    intent: 'allow_always'
-                  }
-                : {
-                    label: t('chat.workerApproval.deny', 'Deny'),
-                    send: decision,
-                    declines: true,
-                    intent: 'reject_once'
-                  }
+              ? { label: t('chat.workerApproval.allow', 'Allow'), send: decision }
+              : { label: t('chat.workerApproval.deny', 'Deny'), send: decision, declines: true }
           )
         }}
         note={
@@ -147,7 +130,7 @@ function useWorkerApprovalCard(
         onOpenWorker={workerOpener(openSender, entry) ?? undefined}
         notice={notice}
         onRespond={async (send) => {
-          const decision = offeredActions.find((action) => action === send)
+          const decision = allowedActions.find((action) => action === send)
           return decision ? approvals.answer(entry, decision) : false
         }}
         onCollapse={() => setFolded(approvalId)}

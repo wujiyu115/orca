@@ -53,6 +53,7 @@ export class TabDragPointerSensor implements SensorInstance {
   private ended = false
   private readonly document: Document
   private readonly initialCoordinates: PointerCoordinates
+  private readonly pointerDownTime = performance.now()
   private readonly props: SensorProps<TabDragPointerSensorOptions>
   private readonly documentListeners = new PointerSensorListenerBag()
   private readonly focusGuard: ReturnType<typeof createEmbedderWindowFocusGuard>
@@ -171,8 +172,7 @@ export class TabDragPointerSensor implements SensorInstance {
           this.overThresholdSampleCount += 1
           if (
             shouldActivateTabDragFromDistanceSample({
-              // Input time, so a slow render after the press can't age a stray move past the grace period.
-              elapsedMs: event.timeStamp - this.props.event.timeStamp,
+              elapsedMs: performance.now() - this.pointerDownTime,
               overThresholdSampleCount: this.overThresholdSampleCount
             })
           ) {

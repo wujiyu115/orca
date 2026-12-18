@@ -28,7 +28,6 @@ import {
   startTerminalDeliveryWatchdog
 } from './terminal-delivery-watchdog'
 import { recordTerminalFreezeBreadcrumb } from '../../render-health/diagnostics/terminal-freeze-breadcrumbs'
-import { resyncRendererPtyVisibilityClaims } from './pty-renderer-delivery-claims'
 import { installTerminalFreezeReport } from '../../render-health/diagnostics/terminal-freeze-report'
 import {
   bufferPtyShutdownReplayData,
@@ -75,7 +74,6 @@ export function reattachPtyDispatcherPushListeners(): void {
     unsubscribe()
   }
   attachPtyPushListeners()
-  resyncRendererPtyVisibilityClaims()
 }
 
 export function ensurePtyDispatcher(): void {
@@ -110,7 +108,6 @@ function attachPtySecondaryPushListeners(unsubscribes: (() => void)[]): void {
   const unsubscribeReset = window.api.pty.onDeliveryReset?.(() => {
     resetProcessedPtyCharTotals()
     resetReceivedPtyCharTotals()
-    resyncRendererPtyVisibilityClaims()
     restorePtyModelsAfterPortReplacement()
   })
   if (unsubscribeReset) {

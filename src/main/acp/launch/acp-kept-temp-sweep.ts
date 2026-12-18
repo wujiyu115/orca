@@ -254,6 +254,15 @@ export async function* sweepAcpKeptTempRoot(
   root: string,
   deps: Evidence & { logger?: StructuredAgentSessionLogger } = {}
 ): AsyncGenerator<{ scanned: number; removed: number; preserved: number }> {
+  const directory = await openDirectory(root).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'ENOENT') {
+      throw error
+    }
+    return null
+  })
+  if (!directory) {
+    return
+  }
   const proven = readExitEvidence(deps)
   const sweepBatch = async (paths: string[]) => {
     let removed = 0
@@ -278,23 +287,13 @@ export async function* sweepAcpKeptTempRoot(
   }
 
   let paths: string[] = []
-  let started = false
-  try {
-    for await (const entry of await openDirectory(root)) {
-      started = true
-      if (entry.isDirectory() && entry.name.startsWith('run-')) {
-        paths.push(join(root, entry.name))
-        if (paths.length === SWEEP_BATCH_LIMIT) {
-          yield await sweepBatch(paths)
-          paths = []
-        }
+  for await (const entry of directory) {
+    if (entry.isDirectory() && entry.name.startsWith('run-')) {
+      paths.push(join(root, entry.name))
+      if (paths.length === SWEEP_BATCH_LIMIT) {
+        yield await sweepBatch(paths)
+        paths = []
       }
-    }
-  } catch (error) {
-    // Bun lists on first read. A finishing relay can remove the empty root after opendir succeeds.
-    const failure: NodeJS.ErrnoException | null = error instanceof Error ? error : null
-    if (started || failure?.code !== 'ENOENT' || failure.path !== root) {
-      throw error
     }
   }
   if (paths.length > 0) {

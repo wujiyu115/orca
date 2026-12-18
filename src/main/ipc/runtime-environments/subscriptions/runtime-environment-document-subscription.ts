@@ -57,10 +57,11 @@ export async function subscribeRuntimeEnvironmentForDocument(
     const { environment, pairingRevision } = await resolveSubscriptionEnvironment(
       getUserDataPath(),
       relayed
-        ? // The pairing belongs to the machine. The runtime id belongs to the WSL host.
+        ? // The window's expectations name the WSL host, not the machine its stream rides.
           {
             ...args,
             selector: relayed.pairedEnvironmentId,
+            expectedEnvironmentPairingRevision: undefined,
             expectedEnvironmentRuntimeId: undefined
           }
         : args

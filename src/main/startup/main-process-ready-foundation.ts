@@ -5,8 +5,14 @@ import { applyElectronProxySettings } from '../network/proxy-settings'
 import { installElectronProxyRequestGuard } from '../network/electron-proxy-request-guard'
 import { handleElectronProxyLogin } from '../network/electron-proxy-credentials'
 import { setNodeDistMirrorSettingReader } from '../node-runtime/node-dist-mirror-setting'
+import { handleBrowserGuestLogin } from '../browser/guest-lifecycle/prompts/browser-http-auth-prompt'
 import { installMainThreadHangWatchdog } from '../hang-watchdog/main-thread-hang-watchdog'
 import { preservePreviousHangDetection } from '../hang-watchdog/previous-hang-detection'
+import {
+  browserCertificateTrustController,
+  browserManager
+} from '../browser/guest-lifecycle/manager/browser-manager'
+import { browserSiteDisplayController } from '../browser/site-settings/display/browser-site-display-controller'
 import { ensureActiveOrcaProfile } from '../orca-profiles/profile-index-store'
 import { initializeTeamCapabilities } from '../orca-profiles/cloud-auth/initialize-team-capabilities'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
@@ -19,7 +25,6 @@ import { createProfileStateStoreForStartup } from '../persistence/profile-state/
 import { getProfileUserDataPath } from '../orca-profiles/profile-storage-paths'
 import { initializeBrowserClientHostId } from '../browser/client-hosts/lifecycle/browser-client-host-id'
 import { scheduleSecretProtectionGapReport } from '../host/deferred-secret-protection-report'
-import { scheduleWindowsToastActivatorRegistration } from '../ipc/notifications/windows-toast-activator-registration'
 import { initSshHostKeyStoreFile } from '../ssh/host-keys/ssh-host-key-store'
 import { initOrcadHeldFenceTokenFile } from '../managed-server/activation/orcad-held-fence-tokens'
 import { neutralizeLegacyTerminalShimDir } from '../pty/shell-startup/legacy-terminal-shim-dir'
@@ -30,8 +35,10 @@ import { applyAppIcon } from '../window/desktop-integration/app-icon'
 import { setBrowserNetworkProxySettingsResolver } from '../browser/sessions/proxy/browser-session-proxy'
 import { installPreviewProtocolHandlers } from './preview-protocol-handlers'
 import { registerLazyDocPreviewGrantHandlers } from '../ipc/register-lazy-doc-preview-grant-handlers'
-import { getLoadedBrowserHub } from '../browser/hub/browser-hub-loader'
-import { startDesktopBrowserHub } from './browser-hub-startup'
+import {
+  initializeBrowserSessionsForApp,
+  whenBrowserSessionsReadyForRestoredTabs
+} from '../browser/sessions/browser-session-startup'
 import { initializeBrowserExtensionSupportIfEnabled } from '../browser/extensions/browser-extension-support'
 import { logStartupMilestone } from './diagnostics/startup-diagnostics'
 import { writeHttp1CompatibilityMarker } from './network-compatibility/http1-compatibility-marker'
@@ -45,7 +52,6 @@ import { reportProfileStateWriteFailure } from './profile-startup/profile-state-
 import { reportProfileStateSaveDelay } from './profile-startup/profile-state-save-delay'
 import { loadWslMappedDriveStartup } from '../wsl/filesystem/wsl-mapped-drive-startup'
 import { startWslMoveStartupIfNeeded } from './wsl-move-startup-probe'
-import { getWindowsNotificationAppUserModelId } from '../notifications/windows-notification-app-user-model-id'
 
 export async function initializeReadyFoundation(): Promise<void> {
   logStartupMilestone('app-ready')
@@ -65,7 +71,7 @@ export async function initializeReadyFoundation(): Promise<void> {
       callback,
       session.defaultSession
     )
-    getLoadedBrowserHub()?.handleBrowserGuestLogin(event, webContents, details, authInfo, callback)
+    handleBrowserGuestLogin(event, webContents, details, authInfo, callback)
   })
   const canonicalUserDataPath = getCanonicalUserDataPath()
   preservePreviousHangDetection(canonicalUserDataPath)
@@ -74,13 +80,7 @@ export async function initializeReadyFoundation(): Promise<void> {
   app.on(
     'certificate-error',
     (event, webContents, url, error, certificate, callback, isMainFrame) => {
-      const hub = getLoadedBrowserHub()
-      // No browser guest exists before the hub loads; reject like its unmanaged-guest path.
-      if (!hub) {
-        callback(false)
-        return
-      }
-      hub.browserCertificateTrustController.handleCertificateError({
+      browserCertificateTrustController.handleCertificateError({
         event,
         webContents,
         url,
@@ -96,9 +96,8 @@ export async function initializeReadyFoundation(): Promise<void> {
     throw new Error('Development identity is unavailable')
   }
   if (process.platform === 'win32') {
-    app.setAppUserModelId(getWindowsNotificationAppUserModelId())
+    app.setAppUserModelId(app.isPackaged ? identity.appUserModelId : process.execPath)
   }
-  scheduleWindowsToastActivatorRegistration()
   // Post-ready naming preserves packaged Keychain identity; dev already renamed before ready.
   app.setName(identity.appName)
   // Older builds put an unread count on the dock icon; clear any that is still showing.
@@ -305,10 +304,21 @@ export async function initializeReadyFoundation(): Promise<void> {
     enabled: nativeSettings.getSettings().browserExtensionsEnabled !== false,
     savedBrowserTabs: store
   })
-  await startDesktopBrowserHub({
+  // Desktop webviews and runtime commands share sessions; initialize without waiting for renderer IPC.
+  await initializeBrowserSessionsForApp({
     orcaProfileId: profile.profile.id,
     profileDirectory: profile.profileDirectory,
-    nativeSettings,
-    store
+    // Sweep against current SSH targets or live target cookie jars look orphaned.
+    listLocalSshTargetIds: () => {
+      const currentStore = state.store
+      if (!currentStore) {
+        // An empty list would delete every SSH jar; throw to skip sweeping when the store is unavailable.
+        throw new Error('ssh target store unavailable at partition sweep')
+      }
+      return currentStore.getSshTargets().map((target) => target.id)
+    }
   })
+  browserSiteDisplayController.followZoomSettings(nativeSettings)
+  browserManager.setSiteDisplayController(browserSiteDisplayController)
+  await whenBrowserSessionsReadyForRestoredTabs(store)
 }

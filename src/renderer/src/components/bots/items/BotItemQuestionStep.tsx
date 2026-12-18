@@ -7,7 +7,7 @@
 // like a pick.
 import { LoaderCircle } from 'lucide-react'
 import { toast } from 'sonner'
-import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -91,10 +91,7 @@ export function BotItemQuestionStep({
   steps,
   actions,
   drafts,
-  onDraftChange,
-  checks,
-  onChecksChange,
-  onDropLine
+  onDraftChange
 }: {
   shape: BotItemQuestionShape
   /** Per line, the words a posted comment, or a send on its way, answered it with. */
@@ -104,21 +101,16 @@ export function BotItemQuestionStep({
   /** Per line, words typed in Other… and not held yet: kept by the ask's store, past a remount. */
   drafts: readonly string[]
   onDraftChange: (index: number, words: string) => void
-  /** Per line, checked rows on a pick-several question before Next or Send commits them; kept by the
-   *  same store as `drafts`. */
-  checks: readonly (ReadonlySet<string> | undefined)[]
-  onChecksChange: (
-    index: number,
-    next: (previous: ReadonlySet<string> | undefined) => ReadonlySet<string> | undefined
-  ) => void
-  /** A line's answer is held, sent or in the box: its words and checks both go. */
-  onDropLine: (index: number) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const rows = useRef<HTMLDivElement | null>(null)
   const sendButton = useRef<HTMLButtonElement | null>(null)
   // After a pick, focus moves on: to the next open line's first control, else to Send.
   const moveFocus = useRef(false)
+  // Per line, checked rows on a pick-several question before Next or Send commits them.
+  const [checks, setChecks] = useState<Readonly<Record<number, ReadonlySet<string> | undefined>>>(
+    {}
+  )
   // A held answer to put back in the box once the shown line's uncommitted edits are held.
   const pendingRestore = useRef<{ index: number; pick: BotItemHeldAnswer } | null>(null)
   // A picked line reopened by Change (the steps keep it); its pick, or a new one, folds it again.
@@ -128,11 +120,13 @@ export function BotItemQuestionStep({
   const shownDecision = shown === undefined ? undefined : shape.decisions[shown]
   const draft = shown === undefined ? '' : (drafts[shown] ?? '').trim()
   const shownMulti = shownDecision?.multi === true
-  const checkedOf = (held: ReadonlySet<string> | undefined, index: number): ReadonlySet<string> =>
-    held ??
+  const checkedOf = (
+    map: Readonly<Record<number, ReadonlySet<string> | undefined>>,
+    index: number
+  ): ReadonlySet<string> =>
+    map[index] ??
     botItemSplitMultiAnswer(shape.decisions[index]!.replies, picks[index]?.words ?? '').labels
-  const shownChecked =
-    shown !== undefined && shownMulti ? checkedOf(checks[shown], shown) : EMPTY_CHECKS
+  const shownChecked = shown !== undefined && shownMulti ? checkedOf(checks, shown) : EMPTY_CHECKS
   const shownWords =
     shownDecision && shownMulti
       ? botItemPicksText(shownDecision.replies, shownChecked, draft)
@@ -155,7 +149,7 @@ export function BotItemQuestionStep({
     )
   })
   const setCheck = (index: number, next: ReadonlySet<string> | undefined): void =>
-    onChecksChange(index, () => next)
+    setChecks((previous) => ({ ...previous, [index]: next }))
   // The line's pick again keeps it and folds the line, as a new pick does.
   // Refused, the words stay on the line, saying why.
   const hold = (index: number, words: string): void => {
@@ -164,7 +158,8 @@ export function BotItemQuestionStep({
       toast.error(botItemHeldAnswersLimitNotice(t, over))
       return
     }
-    onDropLine(index)
+    onDraftChange(index, '')
+    setCheck(index, undefined)
     moveFocus.current = true
   }
   // Keep the shown line's uncommitted picks/words before reopening another line, without auto-posting.
@@ -180,7 +175,8 @@ export function BotItemQuestionStep({
       }
       return false
     }
-    onDropLine(shown)
+    onDraftChange(shown, '')
+    setCheck(shown, undefined)
     if (botItemHeldAnswerIsReply(picks[shown], shownWords)) {
       return false
     }
@@ -226,7 +222,8 @@ export function BotItemQuestionStep({
     if (typeof outcome === 'object') {
       toast.error(botItemHeldAnswersLimitNotice(t, outcome))
     } else if (outcome === 'sent' && shown !== undefined) {
-      onDropLine(shown)
+      onDraftChange(shown, '')
+      setCheck(shown, undefined)
     }
   }
   const ownWords = (index: number, words: BotItemHeldAnswer | string): void => {
@@ -333,11 +330,10 @@ export function BotItemQuestionStep({
             multiAction={hasOtherOpen ? 'next' : 'none'}
             checked={shownMulti ? shownChecked : undefined}
             onCheckedChange={(update) =>
-              onChecksChange(shown, (previous) => {
-                // A reopened pick keeps none checked; an unpicked line with none checked has no draft.
-                const next = update(checkedOf(previous, shown))
-                return next.size > 0 || picks[shown] ? next : undefined
-              })
+              setChecks((previous) => ({
+                ...previous,
+                [shown]: update(checkedOf(previous, shown))
+              }))
             }
             onPick={(reply, edit) =>
               edit ? ownWords(shown, reply.label) : hold(shown, reply.label)
@@ -345,7 +341,8 @@ export function BotItemQuestionStep({
             onOther={(words) => hold(shown, words)}
             onAnswerInBox={(words) => {
               steps.bind(shown)
-              onDropLine(shown)
+              onDraftChange(shown, '')
+              setCheck(shown, undefined)
               actions.type(words)
             }}
             current={picks[shown]?.words}

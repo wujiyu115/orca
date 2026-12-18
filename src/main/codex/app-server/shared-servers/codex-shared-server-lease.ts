@@ -3,7 +3,6 @@ import type { ProviderProcessCloseResult } from '../../../provider-process/provi
 import type { DescendantTreeVerdict } from '../../../pty/process-retirement/pty-descendant-exit-verification'
 import type {
   CodexAppServerConnection,
-  CodexAppServerRequestOptions,
   CodexAppServerConnectionHandlers
 } from '../codex-app-server-connection-types'
 import type { CodexSharedServerFrame } from './codex-shared-server-frames'
@@ -144,7 +143,7 @@ export class CodexSharedServerLease implements CodexAppServerConnection {
   request(
     method: string,
     params?: Record<string, unknown>,
-    options: CodexAppServerRequestOptions = {}
+    options: { timeoutMs?: number | null; onReply?: (result?: unknown) => void } = {}
   ): Promise<unknown> {
     if (this.state !== 'open') {
       return Promise.reject(new Error(`codex app-server connection is closed (${method})`))

@@ -1,10 +1,6 @@
 import { BrowserWindow } from 'electron'
 import { killAllPty } from '../../ipc/pty/provider/kill-all'
 import { mainProcessState } from '../../startup/main-process-state'
-import {
-  freezeWindowOwnershipForQuit,
-  resumeWindowOwnershipAfterQuitAborted
-} from '../../window/ownership/window-ownership-quit'
 import { appWindowList } from '../../window/window-list/app-window-list-coordinator'
 
 let frozenByInstaller = false
@@ -13,7 +9,8 @@ let frozenByInstaller = false
 export function freezeWindowListForInstaller(): void {
   frozenByInstaller = true
   appWindowList.freezeAndFlushForQuit()
-  freezeWindowOwnershipForQuit()
+  mainProcessState.core.runtime?.windowOwnership.freezeForQuit()
+  mainProcessState.store?.markQuitPending()
 }
 
 /** Resume window-list tracking only when this installer owns the freeze and a real app quit is not underway. */
@@ -26,7 +23,8 @@ export function resumeWindowListAfterInstallerAbort(): void {
     return
   }
   appWindowList.resumeAfterQuitAborted()
-  resumeWindowOwnershipAfterQuitAborted()
+  mainProcessState.core.runtime?.windowOwnership.resumeAfterQuitAborted()
+  mainProcessState.store?.resumeAfterQuitAborted()
 }
 
 /** Past the install commit: end local PTYs and let windows close without their close guards. */

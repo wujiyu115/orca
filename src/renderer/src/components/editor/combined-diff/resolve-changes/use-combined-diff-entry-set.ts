@@ -72,8 +72,7 @@ export function useCombinedDiffEntrySet({
       resolveUncommittedEntries(sectionsRef.current, {
         areaFilter: file.combinedAreaFilter,
         gitStatusEntries,
-        seedUnsavedEntries:
-          viewSeedConsumed || viewSeed.unsavedEntries.length === 0 ? null : viewSeed.unsavedEntries,
+        seedUnsavedEntries: viewSeedConsumed ? null : viewSeed.unsavedEntries,
         snapshotEntries
       }),
     [

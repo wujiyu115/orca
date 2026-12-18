@@ -74,10 +74,9 @@ export const stylesSheet = themedStyleSheet((colors) => ({
     backgroundColor: colors.translucentFill,
     borderRadius: radii.mark
   },
-  // The code face of a link without its fill: the underline marks it.
   inlineCodeLink: {
-    backgroundColor: 'transparent',
-    paddingHorizontal: 0
+    textDecorationLine: 'underline',
+    textDecorationColor: colors.textMuted
   },
   callout: {
     borderLeftWidth: 2,

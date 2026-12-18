@@ -1,4 +1,3 @@
-import { terminalViewMountTabIds } from '../workspace-mounting/terminal-provider-probe-holds'
 import { createPortal } from 'react-dom'
 import TerminalPane from '../../terminal-pane/TerminalPane'
 import { TerminalRestoringPlaceholder } from '../../terminal-pane/mounting/TerminalRestoringPlaceholder'
@@ -17,7 +16,6 @@ export function TerminalLegacyTerminalPanes({
     activeView,
     activityTerminalPortals,
     backgroundMountTabIdsByWorktreeRef,
-    probeHoldsByWorktreeRef,
     effectiveParkedTerminalWorktreeIds,
     evictionExemptTerminalTabIds,
     handleCloseTab,
@@ -43,11 +41,6 @@ export function TerminalLegacyTerminalPanes({
       {workspaceSurfaces
         .filter((workspace) => mountedWorktreeIdsRef.current.has(workspace.id))
         .map((workspace) => {
-          const mountTabIds = terminalViewMountTabIds(
-            probeHoldsByWorktreeRef.current,
-            backgroundMountTabIdsByWorktreeRef.current,
-            workspace.id
-          )
           const isVisible = activeView === 'terminal' && workspace.id === renderedActiveWorktreeId
           const shouldMeasureHiddenWorktree =
             !isVisible && measurableBackgroundWorktreeIdsRef.current.has(workspace.id)
@@ -70,7 +63,12 @@ export function TerminalLegacyTerminalPanes({
               {(tabsByWorktree[workspace.id] ?? []).map((tab) => {
                 const isActiveTerminalTab =
                   isVisible && tab.id === activeTabId && activeTabType === 'terminal'
-                if (!shouldMountBackgroundWorktreeTab(mountTabIds, tab.id)) {
+                if (
+                  !shouldMountBackgroundWorktreeTab(
+                    backgroundMountTabIdsByWorktreeRef.current.get(workspace.id) ?? null,
+                    tab.id
+                  )
+                ) {
                   // Only startup-held tabs remain visibly deferred; reveal admits other visible tabs in this render.
                   return isActiveTerminalTab ? <TerminalRestoringPlaceholder key={tab.id} /> : null
                 }

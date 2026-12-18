@@ -4,8 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { desktopPreloadPath, desktopRendererHtmlPath } from './desktop-bundle-paths'
 import { installRendererHangStackPolicy } from '../hang-watchdog/renderer-hang-stack-policy'
 import { getAppIconPath } from './desktop-integration/app-icon'
-import { getLoadedBrowserHub, whenBrowserHubLoaded } from '../browser/hub/browser-hub-loader'
-import { flushStartedBrowserSessionCookiesBeforeExit } from '../browser/loaded-browser-singletons'
+import { browserManager } from '../browser/guest-lifecycle/manager/browser-manager'
 import { resolveWindowMaterial } from '../../shared/app-lifecycle/windows/window-material'
 import { fullWindowChromeOptions, fullWindowPreloadArguments } from './full-window-options'
 import { rememberWindowMaterial } from './presentation/window-material-suppression'
@@ -110,13 +109,11 @@ export function createMainWindow(
   const settings = nativeSettings?.getSettings()
   // Frame style is fixed at creation; toggling tiling mode takes effect on the next window.
   const linuxTilingWindowMode = settings?.linuxTilingWindowMode === true
-  const cancelDictationForwarding = whenBrowserHubLoaded(({ browserManager }) =>
-    browserManager.setDictationShortcutForwardingPredicate(() => {
-      const voice = nativeSettings?.getSettings().voice
-      // Chromium drops a page's key releases after a press cancelled here, so Hold can't see its release; the page keeps the key then.
-      return voice?.enabled === true && voice.dictationMode !== 'hold'
-    })
-  )
+  browserManager.setDictationShortcutForwardingPredicate(() => {
+    const voice = nativeSettings?.getSettings().voice
+    // Chromium drops a page's key releases after a press cancelled here, so Hold can't see its release; the page keeps the key then.
+    return voice?.enabled === true && voice.dictationMode !== 'hold'
+  })
   const windowMaterial = resolveWindowMaterial(
     settings,
     { platform: process.platform, osRelease: release() },
@@ -197,7 +194,9 @@ export function createMainWindow(
       // Windows emits no before-quit or will-quit for an OS shutdown or logoff, so flush open windows here.
       appWindowList.freezeAndFlushForQuit()
       opts?.onSessionEnd?.()
-      void flushStartedBrowserSessionCookiesBeforeExit().catch(() => {})
+      void import('../browser/cookies/session-restore/browser-session-cookie-save-now')
+        .then(({ flushBrowserSessionCookiesBeforeExit }) => flushBrowserSessionCookiesBeforeExit())
+        .catch(() => {})
       // Windows emits no will-quit for an OS shutdown or logoff, so its teardown never records it.
       recordAgentSessionRuntimeEnd('quit')
     })
@@ -258,8 +257,7 @@ export function createMainWindow(
     // Only clear app-wide badge and dictation forwarding when no other full window remains open.
     if (!hasFullTrustWindow()) {
       setUnreadDockBadgeCount(0)
-      cancelDictationForwarding()
-      getLoadedBrowserHub()?.browserManager.setDictationShortcutForwardingPredicate(null)
+      browserManager.setDictationShortcutForwardingPredicate(null)
     }
     closeDashboardPopout()
     closeWorkspaceSpaceWindow()

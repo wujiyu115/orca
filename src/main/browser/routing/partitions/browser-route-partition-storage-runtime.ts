@@ -1,4 +1,3 @@
-import { whenBrowserRoutePartitionsReady } from './browser-route-partition-retirement-gate'
 import { listEnvironments } from '../../../../shared/remote-runtime/host-store/runtime-environment-store'
 import {
   deriveBrowserRoutePartitionStorageScope,
@@ -85,7 +84,6 @@ export async function collectOrphanedBrowserRoutePartitionStorage(
 export async function clearBrowserRoutePartitionStorageForEnvironment(
   environmentId: string
 ): Promise<BrowserRoutePartitionStorageClear> {
-  await whenBrowserRoutePartitionsReady()
   const orcaProfileId = activeBrowserRoutePartitionOrcaProfileId()
   if (!orcaProfileId) {
     return { clearedPartitions: [], livePartitions: [] }
@@ -106,7 +104,6 @@ export async function clearBrowserRoutePartitionStorageForEnvironment(
 export async function clearBrowserRoutePartitionStorageForLocalSshTarget(
   targetId: string
 ): Promise<BrowserRoutePartitionStorageClear> {
-  await whenBrowserRoutePartitionsReady()
   const orcaProfileId = activeBrowserRoutePartitionOrcaProfileId()
   if (!orcaProfileId) {
     return { clearedPartitions: [], livePartitions: [] }

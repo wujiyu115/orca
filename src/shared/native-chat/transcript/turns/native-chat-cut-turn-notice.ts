@@ -21,7 +21,6 @@ import {
 } from '../../../agent-session/lifecycle/records/agent-session-turn-record'
 import { agentTurnVerdict } from '../../../agent-status/lifecycle/agent-turn-outcome'
 import {
-  CONTINUED_IN_NEW_HOME_ROW_PREFIX,
   PROVIDER_EXIT_ROW_PREFIX,
   RESTART_CONTINUATION_ROW_PREFIX,
   STALE_SESSION_ROW_PREFIX
@@ -56,11 +55,11 @@ function isCutRootTurn(item: AgentJournalRenderItem): boolean {
 }
 
 /** Match stop facts/writer identity, never tone alone (in-turn agent errors may be refusals).
- * exit explains a stop; owner-death explains the cut even after new sends; toned restart notes explain refused/disconnected/unconfirmed continuation;
- * a Home its own turn replaced was cut as that turn asked. Successful continuation notes have no tone; failed-start rows concern starts. */
+ * exit explains a stop; owner-death explains the cut even after new sends; toned restart notes explain refused/disconnected/unconfirmed continuation.
+ * Successful continuation notes have no tone; failed-start rows concern starts. */
 function stopExplanation(
   item: AgentJournalRenderItem
-): 'exit' | 'owner-death' | 'not-continued' | 'replaced' | null {
+): 'exit' | 'owner-death' | 'not-continued' | null {
   if (
     item.body.kind !== 'status' ||
     readAgentJournalTurn(item.body) ||
@@ -72,9 +71,6 @@ function stopExplanation(
   const clientMessageId = identity?.provider === 'orca' ? identity.clientMessageId : ''
   if (clientMessageId.startsWith(STALE_SESSION_ROW_PREFIX)) {
     return 'owner-death'
-  }
-  if (clientMessageId.startsWith(CONTINUED_IN_NEW_HOME_ROW_PREFIX)) {
-    return 'replaced'
   }
   if (
     readAgentSessionFailureFact(item.body.failure)?.kind === 'providerExited' ||
@@ -90,7 +86,7 @@ function stopExplanation(
 }
 
 /** Match scoped explanations or nearby conversation/legacy-unscoped rows. Exit requires no intervening send;
- * proven owner death, restart notes after their continuation message and Home replacement explain the cut until another turn begins. */
+ * proven owner death and restart notes after their continuation message explain the cut until another turn begins. */
 function explainedCutTurns(items: readonly AgentJournalRenderItem[]): Set<string> {
   const explained = new Set<string>()
   let cutNoSendSince: string | null = null

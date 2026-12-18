@@ -48,8 +48,7 @@ export type DesktopWindowOwnershipCore = {
   deliverLateHeldInput(
     ptyId: string,
     segments: readonly MainHeldPtyInputSegment[],
-    allowedWorkspaces: ReadonlySet<WorkspaceIdentity>,
-    rendererId?: number
+    allowedWorkspaces: ReadonlySet<WorkspaceIdentity>
   ): void
   restoredWindow(windowKey: string): DesktopRestoredWindowRecord | undefined
   hasLayoutSubscription?(windowKey: string): boolean

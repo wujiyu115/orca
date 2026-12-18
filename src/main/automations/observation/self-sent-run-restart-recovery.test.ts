@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { AutomationRun } from '../../../shared/automations/history/automation-run'
-import { botMessageBody } from '../../bots/bot-run-message-body'
 import {
   HOST_TEST_NOW as NOW,
   HOST_TEST_SESSION as SESSION
 } from '../../native-chat/agent-session-wire/host/testing/structured-agent-session-host-test-data.test-fixture'
 import {
   createQueuedMessageTestRig,
+  QUEUED_RIG_CALLER,
   type QueuedMessageTestRig
 } from '../../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig.test-fixture'
 import { setStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
@@ -31,37 +31,21 @@ afterEach(async () => {
 
 const run = { id: 'run-1', createdAt: NOW, chatSessionId: SESSION } satisfies Partial<AutomationRun>
 const messageId = automationRunOperationId(run, 'run-message')
-const prompt = 'Daily: report.'
-const body = botMessageBody(prompt, {
-  memorySource: 'Automation Daily',
-  automationRun: {
-    runId: run.id,
-    automation: {
-      id: 'daily',
-      name: 'Daily',
-      enabled: true,
-      nextRunAt: NOW,
-      updatedAt: NOW,
-      dtstart: NOW,
-      rrule: 'FREQ=DAILY',
-      workspaceId: 'folder:f1'
-    },
-    trigger: 'scheduled',
-    instructionsLength: prompt.length
-  }
-})
+const body = {
+  kind: 'message' as const,
+  role: 'user' as const,
+  blocks: [{ type: 'text' as const, text: 'Daily: report.' }]
+}
 
 /** The run's prompt, sent as the run sends it: under its run-derived id, queued behind any turn. */
 async function sendRunPrompt(chat: QueuedMessageTestRig): Promise<void> {
   const fields = { body: agentSessionMessagePayload(body), delivery: 'queue-if-active' as const }
-  const sent = await chat.host.send(
-    { callerKey: 'bot-chat:daily' },
-    {
-      envelope: chat.envelope(fields, 'agentSession.send', messageId),
-      ...fields,
-      body
-    }
-  )
+  const sent = await chat.host.send(QUEUED_RIG_CALLER, {
+    envelope: chat.envelope(fields, 'agentSession.send', messageId),
+    ...fields,
+    body,
+    userSend: true
+  })
   expect(sent).toMatchObject({ ok: true })
 }
 
@@ -87,7 +71,8 @@ function runtimeOf(chat: QueuedMessageTestRig): OrcaRuntimeService {
 }
 
 async function sendsOf(chat: QueuedMessageTestRig) {
-  return (await chat.journal().reads.input({ kind: 'linked-to', messageId })).submissions
+  const journal = chat.host.collaboratorsForTests().sessions.get(SESSION)!.journal
+  return (await journal.reads.input({ kind: 'linked-to', messageId })).submissions
 }
 
 it('sends a run prompt kept at restart once, straight from a cold start', async () => {
@@ -101,17 +86,9 @@ it('sends a run prompt kept at restart once, straight from a cold start', async 
     sendRunPromptKeptAtRestart(runtime, run, live)
   ])
   await sendRunPromptKeptAtRestart(runtime, run, live)
-  expect(await chat.journal().reads.submission(messageId)).toMatchObject({
-    rejection: { kind: 'hostRestarted' }
-  })
-  const sends = await sendsOf(chat)
-  expect(sends).toHaveLength(1)
-  expect(sends[0]?.source).toBeUndefined()
-  expect(await chat.journal().queuedMessages.get(messageId)).toMatchObject({
-    state: 'dispatched',
-    unattended: true,
-    consumedAs: sends[0]?.clientMessageId
-  })
+  expect(await chat.submission(messageId)).toMatchObject({ rejection: { kind: 'hostRestarted' } })
+  expect(await sendsOf(chat)).toHaveLength(1)
+  expect(await chat.drafts()).toEqual([])
 })
 
 it('never sends a kept prompt once Orca is quitting', async () => {

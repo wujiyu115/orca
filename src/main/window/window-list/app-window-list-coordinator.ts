@@ -190,7 +190,6 @@ export class AppWindowListCoordinator {
       primaryWindow,
       remainingSecondaries: null,
       hasPrunedKeys: false,
-      prepareRestore: options?.prepareRestore,
       onComplete: options?.onComplete
     })
   }

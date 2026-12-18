@@ -13,7 +13,6 @@ export function structuredAgentSettingGates(
   StructuredAgentSessionRuntimeDeps,
   | 'resolveAgentFullAccess'
   | 'nativeChatClaudeArtifactTool'
-  | 'nativeChatBackgroundCompaction'
   | 'piManagedExtensionsEnabled'
   | 'nativeChatPromptSuggestions'
   | 'sharedCodexServers'
@@ -22,7 +21,6 @@ export function structuredAgentSettingGates(
     resolveAgentFullAccess: (agent) =>
       isTuiAgent(agent) && preModeChatGetsFullAccess(agent, getSettings(), process.platform),
     nativeChatClaudeArtifactTool: () => getSettings().nativeChatClaudeArtifactTool === true,
-    nativeChatBackgroundCompaction: () => getSettings().nativeChatBackgroundCompaction === true,
     piManagedExtensionsEnabled: () => isAgentStatusHooksEnabledForAgent(getSettings(), 'pi'),
     nativeChatPromptSuggestions: () => nativeChatShowsPromptSuggestions(getSettings()),
     // Offered for this computer's chats only: a remote or WSL server runs plain Node, not Electron.

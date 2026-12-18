@@ -87,13 +87,9 @@ export async function moveChatsToSelectedAccount(
         return
       }
       notes.set(sessionId, id)
-      const fromLabel = selection.label?.(from) ?? selection.email(from)
-      const toLabel = selection.label?.(to) ?? selection.email(to)
       const notice = {
-        from: fromLabel ?? 'the previous account',
-        to: toLabel ?? 'the selected account',
-        ...(fromLabel === null && { fromUnknown: true as const }),
-        ...(toLabel === null && { toUnknown: true as const })
+        from: selection.label?.(from) ?? selection.email(from) ?? 'the previous account',
+        to: selection.label?.(to) ?? selection.email(to) ?? 'the selected account'
       }
       await writeStructuredAgentSessionOrcaNote(
         host,
@@ -108,7 +104,7 @@ export async function moveChatsToSelectedAccount(
 /** A chat that started on another account than the selected one it was prepared for says why. */
 export async function noteChatNotMovedToAccount(
   host: Pick<StructuredAgentSessionHost, 'deps' | 'conversation'> | null,
-  chat: { sessionId: string; to: string | null; reason: string }
+  chat: { sessionId: string; to: string; reason: string }
 ): Promise<void> {
   if (!host) {
     return
@@ -118,10 +114,6 @@ export async function noteChatNotMovedToAccount(
     host,
     chat.sessionId,
     `account-not-moved:${fence}`,
-    agentAccountSwitchRow({
-      to: chat.to ?? 'the selected account',
-      reason: chat.reason.trim(),
-      ...(chat.to === null && { toUnknown: true as const })
-    })
+    agentAccountSwitchRow({ to: chat.to, reason: chat.reason })
   ).catch(warn)
 }

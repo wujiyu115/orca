@@ -70,17 +70,6 @@ const sleepingAgentLaunchEnvSchema = lazyZodSchema(() =>
   )
 )
 
-/** Shared by the persisted record and terminal.create so both accept the same ids. */
-export const forkParentSessionIdSchema = lazyZodSchema(() =>
-  z
-    .string()
-    .trim()
-    .min(1)
-    .max(512)
-    // An id is a value, never an option of the resume line.
-    .refine((value) => !value.startsWith('-') && !hasUnsafeLaunchEnvChars(value))
-)
-
 export const sleepingAgentLaunchConfigBaseSchema = lazyZodSchema(() =>
   z.object({
     agentCommand: z.string().optional(),
@@ -93,8 +82,7 @@ export const sleepingAgentLaunchConfigBaseSchema = lazyZodSchema(() =>
       .min(1)
       .max(32 * 1024)
       .refine((value) => !hasUnsafeLaunchEnvChars(value))
-      .optional(),
-    forkParentSessionId: forkParentSessionIdSchema.optional()
+      .optional()
   })
 )
 

@@ -115,7 +115,7 @@ export function sendAllQueuedStructuredAgentMessages(
         if (
           first &&
           (first.state === 'waiting' || first.state === 'returned') &&
-          queuedPick.queuedCardPicksOtherAgent(record, first, picksApply)
+          queuedPick.queuedCardPicksOtherAgent(context, record, first)
         ) {
           const work = await contextStructuredAgentSessionCurrentWork(ctx)
           if (structuredQueueHold({ record, work }) === null) {

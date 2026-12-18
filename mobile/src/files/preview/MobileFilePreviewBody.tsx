@@ -15,8 +15,7 @@ import { MobileSvgPreview } from './documents/MobileSvgPreview'
 import {
   MobileLoadErrorState,
   MobileOfflineState,
-  MobileStateView,
-  type MobileStateAction
+  MobileStateView
 } from '../../components/feedback/MobileStateView'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useThemedStyles } from '../../theme/themed-styles'
@@ -49,8 +48,6 @@ type Props = {
   onOpenFileFailed: (message: string) => void
   /** Null where the only retry is a re-dial this document cannot make. */
   onRetry: (() => void) | null
-  /** Action offered instead of Retry when inline preview is unsupported (e.g. Share). */
-  unavailableAction?: MobileStateAction | null
   onTerminalArtifactSourceRefreshed?: (source: MobileTerminalArtifactPreviewSource) => void
 }
 
@@ -76,13 +73,7 @@ export function MobileFilePreviewBody({
     return <MobileOfflineState onReconnect={options.onRetry} />
   }
   if (preview.status === 'error') {
-    return (
-      <MobileLoadErrorState
-        error={preview.message}
-        onRetry={options.onRetry}
-        action={preview.unavailable ? options.unavailableAction : undefined}
-      />
-    )
+    return <MobileLoadErrorState error={preview.message} onRetry={options.onRetry} />
   }
   if (preview.status === 'empty') {
     return options.editable ? (

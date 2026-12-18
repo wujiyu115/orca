@@ -8,11 +8,7 @@ import {
   readChatWorkerPrompt
 } from '../../../../orchestration/workers/approvals/chat-worker-approval-prompt'
 import { workerApprovalPayload } from '../../../../orchestration/workers/approvals/worker-approval'
-import {
-  closedApproval,
-  type WorkerApprovalAnswerDecision,
-  type WorkerApprovalDecision
-} from '../../../../../../shared/orchestration/approvals/worker-approval-payload'
+import { closedApproval } from '../../../../../../shared/orchestration/approvals/worker-approval-payload'
 import { closeReportedApproval } from '../../../../orchestration/workers/approvals/worker-approval-report'
 import {
   reportWorkerApprovalClosed,
@@ -43,7 +39,7 @@ import { replaceWrappedDispatchCapabilities } from '../../../../orchestration/te
 export type WorkerApprovalAnswerReceipt = {
   approvalId: string
   dispatchId: string
-  decision: WorkerApprovalAnswerDecision
+  decision: 'allow' | 'deny'
   /** The worker's own label for the option Orca picked. */
   option: string
   /** The agent's answer could not carry the reason, so Orca queued it on the original dispatch. */
@@ -109,7 +105,6 @@ export async function answerWorkerApproval(
       { effectsApplied: false }
     )
   }
-  const outcomeDecision: WorkerApprovalDecision = params.decision === 'deny' ? 'deny' : 'allow'
   // A chat worker's prompt is its journal item; a terminal worker's is its waiting hook, if any.
   if (typeof custody !== 'object') {
     const answered = await runtime.terminalWorkerApprovals.answer({
@@ -148,7 +143,7 @@ export async function answerWorkerApproval(
         selfAnswered,
         approval: closedApproval(answered.approval, {
           by: access.answeredBy,
-          decision: outcomeDecision,
+          decision: params.decision,
           reason: reasonDelivered || access.answeredBy === 'coordinator' ? access.reason : null,
           reasonDelivered
         })
@@ -159,7 +154,7 @@ export async function answerWorkerApproval(
       approvalId: params.prompt,
       dispatchId: dispatch.id,
       decision: params.decision,
-      option: answered.optionLabel ?? (outcomeDecision === 'deny' ? 'Deny' : 'Allow'),
+      option: answered.optionLabel ?? (params.decision === 'allow' ? 'Allow' : 'Deny'),
       reasonMessageId: reasonMessage?.id ?? null
     }
   }
@@ -208,8 +203,7 @@ export async function answerWorkerApproval(
         },
         outcome: {
           by: access.answeredBy,
-          decision: outcomeDecision,
-          ...(params.decision === 'allowForSession' ? { forSession: true as const } : {}),
+          decision: params.decision,
           reason: access.answeredBy === 'coordinator' ? access.reason : null,
           reasonDelivered: false
         }
@@ -245,7 +239,7 @@ function mailApprovalReason(
     return null
   }
   const db = runtime.getOrchestrationDb()
-  const allowed = params.decision !== 'deny'
+  const allowed = params.decision === 'allow'
   // Answering the prompt may let the worker report before the answer returns.
   if (allowed && db.getDispatchContextById(dispatch.id)?.status !== 'dispatched') {
     return null

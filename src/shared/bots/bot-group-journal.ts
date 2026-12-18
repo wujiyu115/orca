@@ -123,9 +123,7 @@ function buildBotGroupJournalIndex(
         return withWorkers(takeoverStretch(rows, steered, takeovers, operationId))
       }
       const turn = items.get(steered)
-      // A person's post keeps its own end and reply even when its takeover rows aren't loaded.
-      const openerKeepsTurn = takesOver?.(operationId, 'steer') !== true
-      return { items: turn ? [turn] : [], ...(openerKeepsTurn ? { openerKeepsTurn } : {}) }
+      return { items: turn ? [turn] : [] }
     }
     if (!turnId) {
       return { items: [] }
@@ -235,8 +233,8 @@ export function botGroupTurnContinued(
 }
 
 /** Any host send naming no sender and not a queued card: in a group seat, Orca's own continue of
- *  the work before it (after a usage limit or a restart, an idle compaction). Room posts name the
- *  person or omit origin, and mail names its sender. */
+ *  the work before it (after a usage limit or a restart, an idle compaction). Room deliveries name
+ *  the person and mail its sender, so neither matches. */
 export const botGroupOrcaContinue = (
   submission: Pick<AgentJournalSubmission, 'origin' | 'source' | 'queuedMessageId'>
 ): boolean =>
@@ -300,7 +298,6 @@ export function createBotGroupJournalIndexer() {
       if (
         previous?.items.length === next.items.length &&
         previous.continuedBy === next.continuedBy &&
-        previous.openerKeepsTurn === next.openerKeepsTurn &&
         next.items.every((item, index) => item === previous.items[index])
       ) {
         return previous

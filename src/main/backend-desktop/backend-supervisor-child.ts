@@ -3,10 +3,7 @@ import { dirname } from 'node:path'
 import { MessageChannelMain, utilityProcess, type UtilityProcess } from 'electron'
 import { recordDurableCrashBreadcrumb } from '../crash-reporting/breadcrumbs/durable-crash-breadcrumb'
 import { BackendPortRpc } from '../../shared/backend/backend-port-rpc'
-import {
-  desktopAppResourcesPathEnv,
-  resolveDesktopBunAotRuntimePath
-} from '../../shared/runtime/desktop-bun-aot-runtime'
+import { resolveDesktopBunAotRuntimePath } from '../../shared/runtime/desktop-bun-aot-runtime'
 import { deleteEnvKeys } from '../../shared/runtime/install-sibling-require'
 import { buildOrcaInternalChildArgs } from '../../shared/runtime/orcad-internal-child'
 import { createBackendParentIpcBridge } from '../backend/backend-ipc-port'
@@ -69,11 +66,7 @@ export function spawnBackendChild(args: {
           cwd: dirname(desktopAotRuntime),
           stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
           env: (() => {
-            const env = {
-              ...process.env,
-              ...withInheritedWorkerCompileCacheEnv().env,
-              ...desktopAppResourcesPathEnv()
-            }
+            const env = { ...process.env, ...withInheritedWorkerCompileCacheEnv().env }
             deleteEnvKeys(env, ['BUN_OPTIONS', 'BUN_BE_BUN'])
             return env
           })()

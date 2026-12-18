@@ -56,7 +56,6 @@ export function NativeChatMemoryUpdatedRow({
       icon={<Brain aria-hidden className="size-3.5" />}
       label={summary}
       clampDetails={false}
-      hoverFill={false}
       details={
         <div className="space-y-2">
           {botMemoryUpdatedRows(note).map((row) => (

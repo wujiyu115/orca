@@ -175,13 +175,11 @@ export function MobileLoadErrorState({
   error,
   title,
   onRetry,
-  action,
   bottomInset
 }: {
   error: unknown
   title?: string
   onRetry?: (() => void) | null
-  action?: MobileStateAction | null
   bottomInset?: number
 }) {
   const t = useMobileTranslation()
@@ -192,13 +190,7 @@ export function MobileLoadErrorState({
       title={title ?? t('common.loadError.title', 'Unable to Load')}
       message={message}
       details={details}
-      action={
-        action !== undefined
-          ? action
-          : onRetry
-            ? { label: t('common.retry', 'Retry'), onPress: onRetry }
-            : null
-      }
+      action={onRetry ? { label: t('common.retry', 'Retry'), onPress: onRetry } : null}
       bottomInset={bottomInset}
     />
   )

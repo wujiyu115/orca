@@ -1,4 +1,3 @@
-import { memo } from 'react'
 import { pluginBlockCopy } from '../presentation/plugin-block-copy'
 import { AlertTriangle, CircleAlert } from 'lucide-react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
@@ -60,7 +59,7 @@ export type CatalogCardHandlers = {
   refreshing: boolean
 }
 
-export const CatalogCard = memo(function CatalogCard({
+export function CatalogCard({
   entry,
   handlers,
   metaDetail,
@@ -174,7 +173,7 @@ export const CatalogCard = memo(function CatalogCard({
       action={action}
     />
   )
-})
+}
 
 /** Card placeholders with the real card geometry, so the grid doesn't jump when data lands. */
 export function PluginCardSkeletons(): React.JSX.Element {

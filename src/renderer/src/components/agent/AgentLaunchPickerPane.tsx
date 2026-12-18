@@ -54,14 +54,14 @@ export function AgentLaunchPickerPane(
   // Why: a form that keeps a permission apart from the agent must tell a chosen one from one only shown.
   const permissionPicked = useRef(false)
   /** Takes the pane's setup into the form; `surface` when the user named where it opens. */
-  const commit = (close: boolean, surface?: AgentPickerSurface, modelPicked = false) => {
+  const commit = (close: boolean, surface?: AgentPickerSurface) => {
     const draft = setup.getDraft()
     const accepted = draft && acceptAgentPickerArguments(entry, draft)
     const picked = accepted && (surface ? { ...accepted, surface } : accepted)
     if (!picked || !setup.accept(picked, !close)) {
       return
     }
-    onPick(entry.agent, picked, entry, surface, permissionPicked.current, modelPicked)
+    onPick(entry.agent, picked, entry, surface, permissionPicked.current)
     if (close) {
       onClose()
     }
@@ -71,7 +71,7 @@ export function AgentLaunchPickerPane(
   /** A model pick applies at once; `close` (Enter) also opens it the default way, as the filled button does. */
   const pickModel = (draft: AgentPickerDraft, close: boolean) => {
     setup.change(draft)
-    commit(close, close ? openSurface : undefined, true)
+    commit(close, close ? openSurface : undefined)
   }
   const pickSearchResult = (result: AgentPickerSetup, close: boolean) => {
     const edit = { kind: 'choice' as const, patch: result.choices }
@@ -88,13 +88,12 @@ export function AgentLaunchPickerPane(
       draftForEntry?.(other) ??
       agentPickerDraft(other)
     const edited = applyAgentPickerEdit(other, base, edit)
-    const modelPicked = true
     if (close) {
       const surface = offeredSurface(other, base.surface)
-      onPick(other.agent, { ...edited, surface }, other, surface, undefined, modelPicked)
+      onPick(other.agent, { ...edited, surface }, other, surface)
       onClose()
     } else {
-      onPick(other.agent, edited, other, undefined, undefined, modelPicked)
+      onPick(other.agent, edited, other)
       onShowAgent(other.agent, edited)
     }
   }
@@ -178,7 +177,7 @@ export function AgentLaunchPickerPane(
         }
       }}
       onPickModel={pickModel}
-      onUse={(draft) => commit(true, draft.surface, true)}
+      onUse={(draft) => commit(true, draft.surface)}
     >
       {props.selectAgentOnTab || entry.textGeneration ? null : (
         <AgentLaunchOpenIn

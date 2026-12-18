@@ -363,9 +363,7 @@ describe('Lark acknowledgement reaction', () => {
     service.repliesFilled()
     await vi.waitFor(() => expect(sent.has('om_dm_deliv')).toBe(true))
     expect(server.ops.some((op) => op.content?.includes('All checks passed.'))).toBe(true)
-    await vi.waitFor(() =>
-      expect(server.deletedReactions).toEqual([{ messageId: 'om_dm_deliv', reactionId: 'rx_1' }])
-    )
+    expect(server.deletedReactions).toEqual([{ messageId: 'om_dm_deliv', reactionId: 'rx_1' }])
 
     // 2. Group thread + merged inTurn follow-up: OnIt stays during inTurn, both cleared after sendGroup.
     await server.pushEvent(APP_SCOUT, 'im.message.receive_v1', {
@@ -439,13 +437,11 @@ describe('Lark acknowledgement reaction', () => {
     service.repliesFilled()
     await vi.waitFor(() => expect(sent.has('om_grp_follow')).toBe(true))
     expect(server.ops.some((op) => op.content?.includes('Group review complete.'))).toBe(true)
-    await vi.waitFor(() =>
-      expect(server.deletedReactions).toEqual(
-        expect.arrayContaining([
-          { messageId: 'om_grp_root', reactionId: 'rx_2' },
-          { messageId: 'om_grp_follow', reactionId: 'rx_3' }
-        ])
-      )
+    expect(server.deletedReactions).toEqual(
+      expect.arrayContaining([
+        { messageId: 'om_grp_root', reactionId: 'rx_2' },
+        { messageId: 'om_grp_follow', reactionId: 'rx_3' }
+      ])
     )
   })
 
@@ -533,12 +529,10 @@ describe('Lark acknowledgement reaction', () => {
     })
     service.repliesFilled()
     await vi.waitFor(() => expect(sent.has('om_turn_fail')).toBe(true))
-    await vi.waitFor(() =>
-      expect(server.deletedReactions).toContainEqual({
-        messageId: 'om_turn_fail',
-        reactionId: 'rx_1'
-      })
-    )
+    expect(server.deletedReactions).toContainEqual({
+      messageId: 'om_turn_fail',
+      reactionId: 'rx_1'
+    })
 
     // 2. Dispatch failure posts failure note and clears OnIt.
     fake.setNextStart(new Error('seam unavailable'))
@@ -614,11 +608,9 @@ describe('Lark acknowledgement reaction', () => {
     })
     service.repliesFilled()
     await vi.waitFor(() => expect(sent.has('om_del_err')).toBe(true))
-    await vi.waitFor(() => {
-      const clearWarns = warn.mock.calls.filter(
-        (call) => typeof call[0] === 'string' && call[0].includes('failed to clear acknowledgement')
-      )
-      expect(clearWarns).toHaveLength(1)
-    })
+    const clearWarns = warn.mock.calls.filter(
+      (call) => typeof call[0] === 'string' && call[0].includes('failed to clear acknowledgement')
+    )
+    expect(clearWarns).toHaveLength(1)
   })
 })

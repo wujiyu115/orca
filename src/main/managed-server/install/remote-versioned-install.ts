@@ -26,15 +26,12 @@ import {
   type RemotePathFlavor
 } from '../../ssh/remote-host/ssh-remote-platform'
 import { isSshSessionLimitError } from '../../ssh/connection/ssh-session-limit-error'
-import { relayGcClaimPath } from './remote-install-gc-claim'
 
 const INSTALL_COMPLETE_NAME = '.install-complete'
 const DEFAULT_REMOTE_HOST = getRemoteHostPlatform('linux-x64')
 
 type RemoteInstallProbeOptions = {
   onStages?: () => void
-  /** Pre-lock reuse: a held cleanup claim on the slot reads as incomplete, in the same exec. */
-  checkGcClaim?: boolean
   rethrowSessionLimitErrors?: boolean
   signal?: AbortSignal
 }
@@ -87,8 +84,7 @@ export async function isRemoteInstallComplete(
       host,
       remoteInstallDir,
       [...model.requiredArtifacts(host), model.installCompleteFilename],
-      Boolean(options?.onStages),
-      options?.checkGcClaim ? relayGcClaimPath(remoteInstallDir) : undefined
+      Boolean(options?.onStages)
     )
     for (const command of commands) {
       const probe = await execHostCommand(conn, host, command, { signal: options?.signal })

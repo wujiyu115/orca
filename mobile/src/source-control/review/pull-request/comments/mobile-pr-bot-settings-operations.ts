@@ -1,4 +1,3 @@
-import { connectionHostSettingsRead } from '../../../../query/host-settings-query'
 import {
   bindDeferredRpcOperation,
   defineRpcOperation
@@ -20,7 +19,7 @@ const botOverridesReader: RpcCompatibleReader<unknown, 'bot-logins', string[]> =
   }
 }
 
-const rawBotOverridesRead = bindDeferredRpcOperation(
+export const botOverridesRead = bindDeferredRpcOperation(
   defineRpcOperation({
     name: 'settings.bot-logins-or-skip',
     method: 'settings.get',
@@ -29,4 +28,3 @@ const rawBotOverridesRead = bindDeferredRpcOperation(
     read: botOverridesReader
   })
 )
-export const botOverridesRead = connectionHostSettingsRead(rawBotOverridesRead, 'in-flight')

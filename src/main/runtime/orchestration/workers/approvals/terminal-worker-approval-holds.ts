@@ -21,13 +21,12 @@ import {
   droppedAllowRefusal,
   holdPayload,
   recordHoldDialogWarning,
-  terminalOptionMissing,
   type TerminalWorkerApprovalAnswer,
   type TerminalWorkerApprovalCloseHow,
   type TerminalWorkerApprovalHold
 } from './terminal-worker-approval-hold'
 import type {
-  WorkerApprovalAnswerDecision,
+  WorkerApprovalDecision,
   WorkerApprovalPayload
 } from '../../../../../shared/orchestration/approvals/worker-approval-payload'
 import { TERMINAL_APPROVAL_ID_PREFIX } from './worker-approval-report'
@@ -209,7 +208,7 @@ export class TerminalWorkerApprovalHolds
   async answer(input: {
     dispatchId: string
     approvalId: string
-    decision: WorkerApprovalAnswerDecision
+    decision: WorkerApprovalDecision
     message: string
   }): Promise<TerminalWorkerApprovalAnswer> {
     const notOpen: TerminalWorkerApprovalAnswer = {
@@ -232,23 +231,21 @@ export class TerminalWorkerApprovalHolds
     ) {
       return notOpen
     }
-    if (input.decision === 'allowForSession') {
-      return terminalOptionMissing(input.approvalId, input.decision)
-    }
-    const { decision, message } = input
     // The escalation can go out before Claude paints its warning: read it from this screen too.
     this.readDialog(hold, before)
-    const personOnly = droppedAllowRefusal(hold, { approvalId: input.approvalId, decision })
+    const personOnly = droppedAllowRefusal(hold, input)
     if (personOnly) {
       return personOnly
     }
     hold.state = 'answering'
     hold.timer?.cancel()
     const written = await hold.channel.answer(
-      decision === 'allow' ? { behavior: 'allow' } : { behavior: 'deny', message }
+      input.decision === 'allow'
+        ? { behavior: 'allow' }
+        : { behavior: 'deny', message: input.message }
     )
     const { taken, record } = written
-      ? await claudeTookAnswer(hold, this.deps, { decision, message })
+      ? await claudeTookAnswer(hold, this.deps, input)
       : { taken: false, record: null }
     if (!taken || hold.state !== 'answering') {
       // A quit or budget end that closed it meanwhile stays closed: the state only moves forward.
@@ -256,10 +253,10 @@ export class TerminalWorkerApprovalHolds
         hold.state = 'open'
         await this.settle(hold, record)
       }
-      return droppedAllowRefusal(hold, { approvalId: input.approvalId, decision }) ?? notOpen
+      return droppedAllowRefusal(hold, input) ?? notOpen
     }
     hold.state = 'answered'
-    hold.answeredWith = decision
+    hold.answeredWith = input.decision
     this.release(hold)
     if (!record?.result && !hold.ranSeen) {
       // Its tool still runs: only its result can still say a person or the auto-block won the race.

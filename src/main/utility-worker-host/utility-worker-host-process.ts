@@ -3,10 +3,7 @@ import { dirname } from 'node:path'
 import process from 'node:process'
 import { utilityProcess, type MessagePortMain, type UtilityProcess } from 'electron'
 import type { CrashReportBreadcrumbData } from '../../shared/crash-reporting/crash-reporting'
-import {
-  desktopAppResourcesPathEnv,
-  resolveDesktopBunAotRuntimePath
-} from '../../shared/runtime/desktop-bun-aot-runtime'
+import { resolveDesktopBunAotRuntimePath } from '../../shared/runtime/desktop-bun-aot-runtime'
 import { deleteEnvKeys } from '../../shared/runtime/install-sibling-require'
 import { buildOrcaInternalChildArgs } from '../../shared/runtime/orcad-internal-child'
 import { createBackendParentIpcBridge } from '../backend/backend-ipc-port'
@@ -96,11 +93,7 @@ export function spawnUtilityWorkerHostProcess(
 ): UtilityProcess {
   const desktopAotRuntime = resolveDesktopBunAotRuntimePath()
   if (desktopAotRuntime) {
-    const env = {
-      ...process.env,
-      ...withInheritedWorkerCompileCacheEnv().env,
-      ...desktopAppResourcesPathEnv()
-    }
+    const env = { ...process.env, ...withInheritedWorkerCompileCacheEnv().env }
     deleteEnvKeys(env, ['BUN_OPTIONS', 'BUN_BE_BUN'])
     const bridge = createBackendParentIpcBridge(
       spawnProcess({

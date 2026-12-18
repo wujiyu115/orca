@@ -132,20 +132,11 @@ vi.mock('./items/BotItemsList', () => ({
         </button>
       ))
 }))
-vi.mock('./items/BotItemPane', async () => {
-  const { useContext } = await import('react')
-  const { BotItemRoomContext } = await import('./items/bot-item-link-context')
-  return {
-    BotItemPane: ({ bot, offline }: { bot: Bot; offline: boolean }) => (
-      <div
-        data-testid="pane"
-        data-bot={bot.id}
-        data-offline={String(offline)}
-        data-room={useContext(BotItemRoomContext)?.id}
-      />
-    )
-  }
-})
+vi.mock('./items/BotItemPane', () => ({
+  BotItemPane: ({ bot, offline }: { bot: Bot; offline: boolean }) => (
+    <div data-testid="pane" data-bot={bot.id} data-offline={String(offline)} />
+  )
+}))
 
 // Only what the panel and its readers read of a bot.
 type TestBot = BotRef & { name: string; avatar: null; paused: boolean }
@@ -260,6 +251,4 @@ it('closes it when its list was let go, and leaves the local members’ list usa
   fireEvent.click(localRow)
   expect(pane()?.dataset.bot).toBe('a')
   expect(pane()?.dataset.offline).toBe('false')
-  // Its files open beside the room, not in the member's own chat.
-  expect(pane()?.dataset.room).toBe(group.id)
 })

@@ -49,26 +49,7 @@ function listZedCliInstallPaths(command: string, platform: NodeJS.Platform): str
   )
 }
 
-function macAppShims(app: string, names: readonly string[]): string[] {
-  return names.flatMap((name) =>
-    listMacApplicationsPaths(posix.join(app, 'Contents/Resources/app/bin', name))
-  )
-}
-
-function listCursorCliInstallPaths(command: string, platform: NodeJS.Platform): string[] {
-  if ((command !== 'cursor' && command !== 'grok-build') || platform !== 'darwin') {
-    return []
-  }
-  // Cursor installs as Grok Build.app after the rebrand and may bundle `cursor`, `grok-build`, or `code`.
-  return command === 'grok-build'
-    ? macAppShims('Grok Build.app', ['grok-build', 'cursor', 'code'])
-    : [
-        ...macAppShims('Cursor.app', ['cursor', 'code']),
-        ...macAppShims('Grok Build.app', ['cursor', 'grok-build', 'code'])
-      ]
-}
-
-/** An editor's bundled CLI, for GUI launches whose PATH lacks its optional shim (`code`, `zed`, `cursor`, `grok-build`). */
+/** An editor's bundled CLI, for GUI launches whose PATH lacks its optional shim (`code`, `zed`). */
 export function findBundledEditorCli(
   command: string,
   platform: NodeJS.Platform,
@@ -77,8 +58,7 @@ export function findBundledEditorCli(
   return (
     [
       ...listVsCodeCliInstallPaths(command, platform),
-      ...listZedCliInstallPaths(command, platform),
-      ...listCursorCliInstallPaths(command, platform)
+      ...listZedCliInstallPaths(command, platform)
     ].find((path) => fileExists(path)) ?? null
   )
 }

@@ -74,17 +74,15 @@ export function parseFileUriPathParts(
     if (/^\/[A-Za-z]:/.test(decodedPath)) {
       return { path: decodedPath.slice(1), hostname }
     }
-    // Windows treats any two leading separators (`//`, `/\`, `\\`) as a UNC share.
-    if (/^[\\/]{2}/.test(decodedPath)) {
+    if (decodedPath.startsWith('//') || /^\/?\\\\/.test(decodedPath)) {
       const uncCandidate = decodedPath.startsWith('/\\\\') ? decodedPath.slice(1) : decodedPath
-      const backslashed = uncCandidate.replace(/\//g, '\\')
-      if (/^\\\\[?.]\\/.test(backslashed)) {
+      if (/^\\\\[?.]\\/.test(uncCandidate.replace(/\//g, '\\'))) {
         return null
       }
-      if (parseWslUncPath(backslashed) !== null) {
+      if (parseWslUncPath(uncCandidate) !== null) {
         return { path: uncCandidate, hostname }
       }
-      const uncHost = extractUncShareHost(backslashed)
+      const uncHost = extractUncShareHost(uncCandidate)
       return uncHost && isSameUncHost(uncHost, options.uncHost)
         ? { path: uncCandidate, hostname: uncHost.toLowerCase() }
         : null

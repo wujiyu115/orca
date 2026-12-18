@@ -76,9 +76,6 @@ export function restoreMonacoViewState(
     }
   }
   if (savedViewState || savedScrollTop !== undefined || savedSelections) {
-    // Why: @monaco-editor/react creates the editor while its container is display:none, so Monaco
-    // still holds its 5px minimum size here; re-measure before restoring wrapped offsets.
-    editorInstance.layout(undefined, true)
     // Apply saved state before focusing so immediate typing lands at the restored cursor without a scroll-0 flash.
     applySaved()
     if (canFocus?.() !== false) {

@@ -1,26 +1,9 @@
 import { portSystemBrowserOpener } from './server-port-forward-open'
 import { readRuntimeHostStatusEntry } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import { translate } from '@/i18n/i18n'
-import {
-  getRuntimeTargetHostId,
-  ipcOrRuntimeTargetForHostId,
-  runtimeTargetEnvironmentId
-} from '@/runtime/rpc/targets/runtime-client-target'
-import type { UiActivateWorktreePayload } from '../../../../preload/api/window-ui/ui-activate-worktree-payload'
-import { appStoreActions, type AppStoreActions } from '@/store/actions'
-import { afterPendingEntityTabs } from '@/runtime/workspace-layout/intents/layout-owner-pending-tabs'
-import { waitForWorkspaceSessionReady } from '@/lib/workspace/activation/worktree-agent-activation-gate'
-import {
-  isCurrentTabWindowWorkspace,
-  isWorkspaceOwnedByThisWindow,
-  workspaceRefForRenderer
-} from '@/lib/workspace/ownership/window-ownership-client'
+import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import { workspaceForExternalPort } from './workspace-port-hosts'
-import {
-  activateAndRevealWorkspace,
-  activateAndRevealWorkspaceWithOutcome
-} from '@/lib/workspace/activation/worktree-activation'
-import { workspaceNavigationRequested } from '@/lib/workspace/activation/worktree-activation-outcome'
+import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
 import type { WorkspacePortGroup } from './workspace-port-groups'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
@@ -57,13 +40,21 @@ export function canStopWorkspacePort(
   return port.kind === 'workspace' && Boolean(port.pid) && port.processName !== 'Electron'
 }
 
+type BrowserTabCreator = ReturnType<typeof useAppStore.getState>['createBrowserTab']
+type RemoteBrowserPageHandleSetter = ReturnType<
+  typeof useAppStore.getState
+>['setRemoteBrowserPageHandle']
+type WorkspacePortScanRefreshingSetter = ReturnType<
+  typeof useAppStore.getState
+>['setWorkspacePortScanRefreshing']
+
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms))
 }
 
 export function goToWorkspacePortOwner(group: WorkspacePortGroup): boolean {
-  return workspaceNavigationRequested(
-    activateAndRevealWorkspaceWithOutcome(group.worktreeId, {
+  return Boolean(
+    activateAndRevealWorkspace(group.worktreeId, {
       executionHostId: getRuntimeTargetHostId(group.runtimeTarget)
     })
   )
@@ -99,8 +90,8 @@ function opensRuntimePortOnThisDesktop(worktreeId: string, environmentId: string
 export async function openWorkspacePortInBrowser(args: {
   port: WorkspacePort
   runtimeTarget: RuntimeClientTarget | null
-  createBrowserTab: AppStoreActions['createBrowserTab']
-  setRemoteBrowserPageHandle: AppStoreActions['setRemoteBrowserPageHandle']
+  createBrowserTab: BrowserTabCreator
+  setRemoteBrowserPageHandle: RemoteBrowserPageHandleSetter
   openInOrcaBrowser?: boolean
   localhostLabelRoute?: LocalhostWorktreeLabelRoute | null
 }): Promise<{ ok: true } | { ok: false; reason: string }> {
@@ -135,66 +126,11 @@ export async function openWorkspacePortInBrowser(args: {
     args.port.kind === 'workspace'
       ? args.port.owner.worktreeId
       : workspaceForExternalPort(useAppStore.getState(), executionHostId)
-  if (!worktreeId) {
-    return { ok: false, reason: workspacePortTargetUnavailableReason() }
-  }
-  if (
-    !isWorkspaceOwnedByThisWindow(worktreeId, executionHostId) &&
-    !isCurrentTabWindowWorkspace(worktreeId, executionHostId)
-  ) {
-    const ref = workspaceRefForRenderer(worktreeId, executionHostId)
-    const delivered =
-      ref.hostId === executionHostId &&
-      (await window.api.ownership?.select(ref, { focus: true, portUrl: url }).catch(() => null))
-    return delivered && delivered.ok
-      ? { ok: true }
-      : { ok: false, reason: workspacePortTargetUnavailableReason() }
-  }
-  return openResolvedPort(worktreeId, url, { ...args, runtimeTarget: args.runtimeTarget }, false)
-}
-
-export async function openRoutedWorkspacePort(
-  request: UiActivateWorktreePayload
-): Promise<boolean> {
-  const { worktreeId, executionHostId, repoId, portUrl } = request
-  const runtimeTarget = ipcOrRuntimeTargetForHostId(executionHostId)
-  if (
-    !portUrl ||
-    !runtimeTarget ||
-    getRuntimeTargetHostId(runtimeTarget) !== executionHostId ||
-    !(await waitForWorkspaceSessionReady())
-  ) {
-    return false
-  }
-  if (!appStoreActions.getKnownWorktreeById(worktreeId, executionHostId)) {
-    await (repoId
-      ? appStoreActions.fetchWorktrees(repoId, { executionHostId })
-      : appStoreActions.fetchFolderWorkspaces({
-          runtimeEnvironmentId: runtimeTargetEnvironmentId(runtimeTarget)
-        }))
-  }
-  if (!isWorkspaceOwnedByThisWindow(worktreeId, executionHostId)) {
-    return false
-  }
-  const { createBrowserTab, setRemoteBrowserPageHandle } = appStoreActions
-  const args = { runtimeTarget, createBrowserTab, setRemoteBrowserPageHandle }
-  return (await openResolvedPort(worktreeId, portUrl, args, true)).ok
-}
-
-async function openResolvedPort(
-  worktreeId: string,
-  url: string,
-  args: {
-    runtimeTarget: RuntimeClientTarget
-    createBrowserTab: AppStoreActions['createBrowserTab']
-    setRemoteBrowserPageHandle: AppStoreActions['setRemoteBrowserPageHandle']
-  },
-  fromOwnerRouting: boolean
-): Promise<{ ok: true } | { ok: false; reason: string }> {
-  const executionHostId = getRuntimeTargetHostId(args.runtimeTarget)
   // The browser itself supplies the initial surface, so activation must not spawn a shell.
-  const activation = { executionHostId, providesInitialSurface: true, fromOwnerRouting }
-  if (!activateAndRevealWorkspace(worktreeId, activation)) {
+  if (
+    !worktreeId ||
+    !activateAndRevealWorkspace(worktreeId, { executionHostId, providesInitialSurface: true })
+  ) {
     return { ok: false, reason: workspacePortTargetUnavailableReason() }
   }
   if (args.runtimeTarget.kind === 'environment') {
@@ -222,13 +158,7 @@ async function openResolvedPort(
     }
   }
   try {
-    const tab = args.createBrowserTab(worktreeId, url, { activate: true, executionHostId })
-    if (fromOwnerRouting) {
-      await new Promise<void>((resolve) => afterPendingEntityTabs(worktreeId, tab.id, resolve))
-      if (!useAppStore.getState().browserPagesByWorkspace[tab.id]?.length) {
-        return { ok: false, reason: workspacePortTargetUnavailableReason() }
-      }
-    }
+    args.createBrowserTab(worktreeId, url, { activate: true, executionHostId })
     return { ok: true }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
@@ -240,7 +170,7 @@ async function openResolvedPort(
 export async function refreshWorkspacePortScanAfterStop(
   args: WorkspacePortScanPublisher & {
     runtimeTarget: RuntimeClientTarget | null
-    setWorkspacePortScanRefreshing: AppStoreActions['setWorkspacePortScanRefreshing']
+    setWorkspacePortScanRefreshing: WorkspacePortScanRefreshingSetter
   }
 ): Promise<{ ok: true } | { ok: false; reason: string }> {
   if (!args.runtimeTarget) {

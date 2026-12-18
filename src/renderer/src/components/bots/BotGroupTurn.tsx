@@ -100,7 +100,6 @@ const BotGroupTurnContent = memo(function BotGroupTurnContent({
   line,
   detached,
   journalItems,
-  openerKeepsTurn,
   submissions,
   queued,
   roster,
@@ -115,7 +114,6 @@ const BotGroupTurnContent = memo(function BotGroupTurnContent({
   isVisible
 }: BotGroupTurnProps & {
   journalItems: ReturnType<typeof readBotGroupDisplayTurn>['journalItems']
-  openerKeepsTurn: boolean
   submissions: BotGroupSession['submissions']
   queued?: boolean
   roster?: BotGroupSession['subagentRoster']
@@ -328,10 +326,6 @@ const BotGroupTurnContent = memo(function BotGroupTurnContent({
           : null
   if (quiet) {
     return null
-  }
-  // The post that opened this turn shows its end and reply.
-  if (openerKeepsTurn && !working) {
-    return line ? <BotGroupPeerRequestLine message={line} /> : null
   }
   return (
     <BotGroupTranscriptOwner

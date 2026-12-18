@@ -14,10 +14,7 @@ import {
   isClaudeConversationEntry,
   type ClaudeForkCheckpoint
 } from './claude-conversation-fork-boundary'
-import {
-  installWorkerSendLedger,
-  signalHostedUtilityWorkerLoaded
-} from '../../worker-threads/worker-send-ledger'
+import { installWorkerSendLedger } from '../../worker-threads/worker-send-ledger'
 
 installWorkerSendLedger('orca-claude-rewind-transcript')
 
@@ -127,7 +124,6 @@ async function recover(filePath: string) {
   return null
 }
 
-signalHostedUtilityWorkerLoaded()
 ;(workerData.kind === 'recover' ? recover(workerData.filePath) : fork(workerData)).then(
   (result) => parentPort?.postMessage({ result }),
   (error) =>

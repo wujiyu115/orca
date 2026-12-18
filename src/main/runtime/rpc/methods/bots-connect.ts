@@ -38,15 +38,14 @@ export const BOT_CONNECT_METHODS = [
     permission: 'accounts-admin',
     share: 'not-shared',
     params: ConnectorConnectStart,
-    handler: async ({ source, switchAccount, addAccess, returnTo, clientLoopback }, context) => {
+    handler: async ({ source, switchAccount, addAccess, returnTo }, context) => {
       assertConnectSourceAllowed(source)
       return withHostCloudClient(context, (client) =>
         startConnectorTrip(source, client, {
           switchAccount,
           keepLogin: keepLogin(source),
           ...(source === 'github' && addAccess ? { addAccess } : {}),
-          ...(returnTo ? { returnTo } : {}),
-          ...(returnTo === 'client' && clientLoopback ? { clientLoopback } : {})
+          ...(returnTo ? { returnTo } : {})
         })
       )
     }

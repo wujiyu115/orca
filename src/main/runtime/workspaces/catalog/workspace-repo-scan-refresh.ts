@@ -20,7 +20,6 @@ import {
 } from '../../../wsl/filesystem/wsl-unc-access-gate'
 import {
   invalidateWorktreeCatalogForRepo,
-  markWorktreeCatalogRefreshAnnounced,
   peekWorktreeCatalog,
   readWorktreeCatalog
 } from '../../../workspaces/catalog/repo-worktree-catalog-owner'
@@ -107,7 +106,7 @@ export abstract class RuntimeWorkspaceRepoScanRefresh extends RuntimeWorkspaceCa
     // WSL execution cannot be described by local admin reads; a TTL at the ceiling could never reuse a probe.
     const adminVerifier = gitOptions.wslDistro
       ? undefined
-      : createLocalAdminFingerprintVerifier(repo, known?.current ? known.observation : undefined)
+      : createLocalAdminFingerprintVerifier(repo)
     const verifier = adminVerifier && ttlMs < adminVerifier.ceilingMs ? adminVerifier : undefined
     const store = this.store
     const { observation, superseded } = await readWorktreeCatalog(
@@ -267,7 +266,6 @@ export abstract class RuntimeWorkspaceRepoScanRefresh extends RuntimeWorkspaceCa
     this.invalidateWorktreeScanCacheForRepo(repoId)
     const desktop = this.notifier ?? this.catalogDesktopSink
     desktop?.worktreesChanged(repoId, { oldWorktreeId, newWorktreeId })
-    markWorktreeCatalogRefreshAnnounced(repoId)
     // Mirror notifyBranchRenamed so in-process onClientEvent listeners also see the rename.
     this.emitClientEvent({ type: 'worktreesChanged', repoId })
   }

@@ -120,6 +120,3 @@ export function useBotsStatusWorkers<W extends Pick<Worktree, 'id' | 'hostId'>>(
     [entries, all]
   )
 }
-
-export const readBotOthersWorkScope = (bot: BotRef) =>
-  botOthersWorkScope(ownWork.lastValue(bot)?.others)

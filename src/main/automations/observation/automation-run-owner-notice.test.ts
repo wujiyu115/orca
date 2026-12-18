@@ -19,10 +19,11 @@ import {
   automationRunBlockedNoticeId,
   automationRunPromptNoticeId,
   automationRunQuietNoticeId,
-  createRuntimeTerminalBlockedNotifier,
+  notifyAutomationRunTerminalBlocked,
   resolveAutomationRunNoticeRecipient
 } from './automation-run-owner-notice'
 import { observeAutomationChatRun } from './runtime-chat-run-observer'
+import { createRuntimeAutomationRunTerminalObserver } from './runtime-terminal-run-observer'
 
 const NOW = Date.parse('2026-12-10T10:00:00Z')
 const STARTER_SESSION = testOrcaSessionId('11111111-1111-4111-8111-111111111111')
@@ -411,7 +412,7 @@ describe('automation run owner notices', () => {
     ]).toEqual([BOT_HOME_SESSION, null, null, STARTER_SESSION])
   })
 
-  it('persists one escalation when the same blocked run is announced twice', async () => {
+  it('sends one blocked escalation mail for a terminal run that stops on a blocked prompt', async () => {
     await withHarness(async ({ db, notified }) => {
       const terminalRun = makeRun({
         id: 'run-term-1',
@@ -420,15 +421,36 @@ describe('automation run owner notices', () => {
         terminalPaneKey: 'pane-1',
         startedBy: { sessionId: BOT_HOME_SESSION }
       })
-      const notify = createRuntimeTerminalBlockedNotifier(
+      const observer = createRuntimeAutomationRunTerminalObserver(
         {
-          getOrchestrationDb: () => db,
-          notifyMessageArrived: (handle, type) => notified.push({ handle, type })
+          getTerminalHandleForPaneKey: () => 'term-1',
+          waitForTerminal: async () => ({
+            satisfied: false,
+            blockedReason: 'agent-interactive-prompt'
+          }),
+          readTerminal: async () => ({ tail: ['Allow tool? [y/N]'] }),
+          canOpenRunTerminals: () => true
         },
-        () => []
+        undefined,
+        (run, blockedReason, error) => {
+          const recipient = resolveAutomationRunNoticeRecipient(run, undefined, [])
+          if (recipient) {
+            notifyAutomationRunTerminalBlocked(
+              { getDb: () => db, notify: (handle, type) => notified.push({ handle, type }) },
+              recipient,
+              run,
+              'Deploy check',
+              blockedReason,
+              error
+            )
+          }
+        }
       )
-      notify(terminalRun, 'agent-interactive-prompt', 'Blocked')
-      notify(terminalRun, 'agent-interactive-prompt', 'Blocked')
+      const observation = await observer.observeCompletion('term-1', {
+        signal: new AbortController().signal,
+        run: terminalRun
+      })
+      expect(observation.status).toBe('dispatch_failed')
       const mail = db.getMessageById(
         automationRunBlockedNoticeId('run-term-1', 'agent-interactive-prompt')
       )
@@ -437,6 +459,8 @@ describe('automation run owner notices', () => {
         type: 'escalation',
         priority: 'high'
       })
+      expect(mail?.body).toContain('agent-interactive-prompt')
+      expect(mail?.body).toContain('orca automations cancel-run --id auto-1 --run run-term-1')
       expect(notified).toEqual([{ handle: BOT_HOME_ADDRESS, type: 'escalation' }])
     })
   })

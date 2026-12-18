@@ -5,6 +5,3 @@ export const ANTIGRAVITY_SUBSCRIPTION_REQUIRED =
 
 export const ANTIGRAVITY_ACCOUNT_INELIGIBLE =
   "This Google account can't use Antigravity. Sign in with a different account."
-
-export const ANTIGRAVITY_VERIFICATION_REQUIRED_SIGN_IN =
-  'Google requires account verification for this Antigravity plan.'

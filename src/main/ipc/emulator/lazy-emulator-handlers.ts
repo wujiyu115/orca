@@ -1,5 +1,4 @@
-import { app, ipcMain, session } from 'electron'
-import { installServeSimControlOriginPolicy } from '../../emulator/serve-sim-control-origin'
+import { ipcMain } from 'electron'
 import { registerLazyIpcHandleGroup } from '../lazy-ipc-handle-group'
 import { setAndroidHostClipboard } from '../../emulator/android/android-host-clipboard'
 
@@ -15,10 +14,6 @@ export function registerLazyEmulatorHandlers(
   resolveIosVideoStreamUrl: (deviceId: string) => string | null | undefined,
   androidClipboardSyncEnabled: () => boolean
 ): void {
-  installServeSimControlOriginPolicy(
-    session.defaultSession,
-    app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL
-  )
   setAndroidHostClipboard({
     enabled: androidClipboardSyncEnabled,
     write: (text) =>

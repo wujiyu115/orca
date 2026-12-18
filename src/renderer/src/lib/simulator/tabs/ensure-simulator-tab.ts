@@ -21,8 +21,6 @@ import {
 } from './simulator-tab-layout-owner'
 import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
 import { frameDrawnServerEnvironmentId } from '@/runtime/workspace-layout/frames/paired-server-workspace'
-import { mirroredRuntimeEnvironmentIdForWorkspace } from '@/runtime/web-session-tabs-sync/workspace-selection/mirrored-workspace-owner'
-import { canHoldDesktopCreatedServerTab } from '@/store/workspace-layout/frames/frame-drawn-chat-tab-placement'
 import { SIMULATOR_DEFAULT_TAB_LABEL } from './simulator-tab-label'
 
 type EnsureSimulatorTabOptions = {
@@ -194,14 +192,8 @@ export function ensureSimulatorTab(
   }
 
   const drawnId = drawHere()
-  const holdEnvironmentId =
-    serverEnvironmentId ?? mirroredRuntimeEnvironmentIdForWorkspace(store, worktreeId)
-  if (
-    drawnId &&
-    holdEnvironmentId &&
-    canHoldDesktopCreatedServerTab(holdEnvironmentId, worktreeId)
-  ) {
-    noteSimulatorTabCreatedHere(holdEnvironmentId, worktreeId, drawnId)
+  if (drawnId && serverEnvironmentId) {
+    noteSimulatorTabCreatedHere(serverEnvironmentId, worktreeId, drawnId)
   }
   return drawnId
 }

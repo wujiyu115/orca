@@ -3,8 +3,7 @@ import { ORCAD_WINDOWS_REGISTRY_FILENAME } from '../../shared/remote-runtime/orc
 import { isBunCompiledExecutable } from '../../shared/runtime/bun-compiled-executable'
 import {
   installSiblingDir,
-  installSiblingRequire,
-  ORCA_APP_RESOURCES_PATH_ENV
+  installSiblingRequire
 } from '../../shared/runtime/install-sibling-require'
 
 export type WindowsNativeRegistryValue = {
@@ -108,17 +107,12 @@ export function windowsRegistryAppRoots(
   ]
 }
 
-function appResourcesPathFromEnv(): string | undefined {
-  const resources = process.env[ORCA_APP_RESOURCES_PATH_ENV]?.trim()
-  return resources && isAbsolute(resources) ? resources : undefined
-}
-
 function appRoots(): string[] {
-  // Electron only, so not on Node's Process type; desktop Bun AOT passes ORCA_APP_RESOURCES_PATH.
+  // Electron only, so not on Node's Process type; the CLI runs under Electron as Node too.
   const resources =
     'resourcesPath' in process && typeof process.resourcesPath === 'string'
       ? process.resourcesPath
-      : appResourcesPathFromEnv()
+      : undefined
   return windowsRegistryAppRoots(__dirname, resources)
 }
 
@@ -146,12 +140,10 @@ export function loadWindowsNativeRegistry(): WindowsNativeRegistryModule {
   if (registry) {
     return registry
   }
-  // Orcad slots always ship the raw binding beside the binary; desktop Bun AOT passes
-  // ORCA_APP_RESOURCES_PATH so packaged @orca/windows-registry stays pinned inside the app.
-  if (
-    process.env.ORCA_ORCAD_SLOT_BUNDLE === '1' ||
-    (isBunCompiledExecutable() && !appResourcesPathFromEnv())
-  ) {
+  // Orcad's Node bundles define this, and a compiled Bun exe is only ever a standalone orcad. A slot
+  // always ships the binding, and a bare package lookup from it would walk up to a C:\node_modules
+  // another local user can create.
+  if (process.env.ORCA_ORCAD_SLOT_BUNDLE === '1' || isBunCompiledExecutable()) {
     throw new Error(`This orcad slot is missing ${ORCAD_WINDOWS_REGISTRY_FILENAME}; reinstall it`)
   }
   // Non-Windows installs omit this optional dependency; resolve it only when called.

@@ -49,7 +49,7 @@ export async function refreshPreparedWorktreeTip(
     if (prepared.value.stdout.trim() === targetHead) {
       return
     }
-    const checkoutWorkersArgs = await checkoutWorkersGitArgs(repoPath, refreshOptions)
+    const checkoutWorkersArgs = await checkoutWorkersGitArgs(preparedPath, refreshOptions)
     refreshOptions.signal?.throwIfAborted()
     if (operation?.isClaimed) {
       return

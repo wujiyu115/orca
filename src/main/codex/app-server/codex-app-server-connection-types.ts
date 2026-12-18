@@ -17,7 +17,6 @@ export type CodexAppServerExit = {
   endedBy?: 'protocol' | 'stdin'
   code?: number | null
   signal?: NodeJS.Signals | null
-  ownerLost?: true
   relayStop?: ProviderRelayStopReason
 }
 
@@ -33,12 +32,6 @@ export type CodexAppServerConnectionHandlers = {
   onSpawned?: (pid: number) => Promise<void>
 }
 
-export type CodexAppServerRequestOptions = {
-  timeoutMs?: number | null
-  onRequestId?: (id: number) => void
-  onReply?: (result?: unknown) => void
-}
-
 export type CodexAppServerConnection = {
   readonly pid: number | undefined
   /** The launcher's watcher process, when the launch reported one. */
@@ -48,7 +41,7 @@ export type CodexAppServerConnection = {
     method: string,
     params?: Record<string, unknown>,
     /** `timeoutMs` null: no deadline; the caller bounds the wait. */
-    options?: CodexAppServerRequestOptions
+    options?: { timeoutMs?: number | null; onReply?: (result?: unknown) => void }
   ) => Promise<unknown>
   notify: (method: string, params?: Record<string, unknown>) => void
   /** False when the reply was not handed to the child: it is gone or its input is closed. */

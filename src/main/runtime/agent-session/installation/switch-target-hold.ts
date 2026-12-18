@@ -42,21 +42,9 @@ export function switchTargetHold(
     const dIn = (g?: string) => (provider === 'antigravity' ? { group: g } : { model: g })
     const demand =
       typeof group === 'object' ? group : dE.deriveAccountQuotaDemand({ provider, ...dIn(group) })
-    const evalHold = (
-      selected: string | null,
-      reading: ProviderRateLimits | null,
-      cd = raw,
-      auth?: { lastAuthenticatedAt: number }
-    ) => {
+    const evalHold = (selected: string | null, reading: ProviderRateLimits | null, cd = raw) => {
       const payers = [codec.hostCooldownPayer(provider, selected)]
-      const o = {
-        payers,
-        cd,
-        staleMs: STALE_THRESHOLD_MS,
-        allowOverage: true,
-        retainStale: !!auth,
-        auth
-      }
+      const o = { payers, cd, staleMs: STALE_THRESHOLD_MS, allowOverage: true, retainStale: false }
       const v = dE.evaluatePayerDemand(demand, reading, now, o)
       return v.status === 'spent' ? v.freesAt : undefined
     }
@@ -90,8 +78,6 @@ export function switchTargetHold(
       const cd = obs ? effectiveProviderCooldowns(s, provider, obs, -Infinity) : raw
       eff = { raw, fb, obs, cd }
     }
-    const roster = provider === 'claude' ? s.claudeManagedAccounts : s.codexManagedAccounts
-    const auth = roster?.find((a) => a.id === selected)
-    return evalHold(selected, reading, eff.cd, auth)
+    return evalHold(selected, reading, eff.cd)
   }
 }

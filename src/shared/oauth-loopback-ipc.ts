@@ -7,9 +7,7 @@ export type OauthLoopbackOpenArgs = {
   port?: number
   /** Exact callback pathname, e.g. `/callback`. */
   path: string
-  /** Query format: `'oauth'` (default) expects `code`/`error` + `state`; `'connector'` expects `r` + `n`. */
-  mode?: 'oauth' | 'connector'
-  /** Expected OAuth `state` (or connector `n` nonce); omit with `requireState: true` to arm after the host answers. */
+  /** Expected OAuth `state`; omit with `requireState: true` to arm after the host answers. */
   expectedState?: string
   /** Reject hits as stray until `arm` supplies `expectedState`. */
   requireState?: boolean

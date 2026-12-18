@@ -2,7 +2,6 @@ import type { MutableRefObject } from 'react'
 import type { Virtualizer } from '@tanstack/react-virtual'
 import type { ProgrammaticScrollMarks } from './programmatic-scroll-marks'
 import type { VirtualizedScrollAnchor } from './useVirtualizedScrollAnchor'
-import type { ScrollAnchorItemRect } from './virtualized-scroll-anchor-recording'
 
 type RunVirtualizedScrollAnchorRestoreArgs<
   TScrollElement extends Element,
@@ -11,7 +10,6 @@ type RunVirtualizedScrollAnchorRestoreArgs<
   anchor: NonNullable<VirtualizedScrollAnchor>
   el: TScrollElement
   getItemElementKey?: (element: TItemElement) => string | null
-  getItemElementRect?: (element: TItemElement) => ScrollAnchorItemRect
   itemElementSelector?: string
   // Retry across measurement ticks until row geometry confirms the landing or the user takes over.
   pendingRestoreRef: MutableRefObject<boolean>
@@ -32,7 +30,6 @@ export function runVirtualizedScrollAnchorRestore<
   anchor,
   el,
   getItemElementKey,
-  getItemElementRect,
   itemElementSelector,
   pendingRestoreRef,
   programmaticScrollMarks,
@@ -79,7 +76,7 @@ export function runVirtualizedScrollAnchorRestore<
       return false
     }
     const scrollRect = el.getBoundingClientRect()
-    const rect = getItemElementRect?.(element) ?? element.getBoundingClientRect()
+    const rect = element.getBoundingClientRect()
     const desiredTop = scrollRect.top - offsetWithinRow(rect.height)
     const delta = rect.top - desiredTop
     if (Math.abs(delta) > 1) {

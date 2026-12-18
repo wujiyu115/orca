@@ -42,29 +42,14 @@ type UnclaimedExpectationCacheEntry = {
 // unchanged so large profiles do not rebuild `worktreeMeta` snapshots on every runtime poll.
 const unclaimedExpectationByRepo = new Map<string, UnclaimedExpectationCacheEntry>()
 
-// The runtime and desktop can start each other's scan, but share one store per profile.
-const listingChangedByStore = new WeakMap<
-  Pick<Store, 'getRepos'>,
-  { id: symbol; notify: (repoId: string) => void }
->()
-
-export function registerWorktreeListingChanged(
-  store: Pick<Store, 'getRepos'>,
-  notify: (repoId: string) => void
-): void {
-  listingChangedByStore.set(store, { id: Symbol(), notify })
-}
-
 /** Pre-scan facts for every flight; only readers that prune claim the evidence gate (#17775). */
 export function worktreeCatalogHygienePlan(
   store: Store,
   repo: Repo,
   gitOptions: { wslDistro?: string },
   claimsHygiene: boolean
-): Pick<WorktreeCatalogFlightPlan, 'captureWitness' | 'observed' | 'observerId'> {
-  const observer = listingChangedByStore.get(store)
+): Pick<WorktreeCatalogFlightPlan, 'captureWitness' | 'observed'> {
   return {
-    observerId: observer?.id,
     captureWitness: () => {
       const authorizedRootsRevision = getRegisteredWorktreeRootsRevision(repo.id)
       // Capture pre-scan hygiene expectations whenever prune is due (even on runtime-initiated scans)
@@ -126,33 +111,29 @@ export function worktreeCatalogHygienePlan(
       }
       return witness
     },
-    observed: (observation, announceListingChange) => {
+    observed: (observation) => {
       const worktrees = observation.outcome.kind === 'rows' ? observation.outcome.worktrees : []
       // Changed listings invalidate hygiene conclusions even when native events were lost.
-      const changed = recordLocalWorktreeListingForPruneGate(
+      recordLocalWorktreeListingForPruneGate(
         repo.id,
         worktrees.map((worktree) => worktree.path)
       )
       const witness = observation.witness
-      if (getRepoExecutionHostId(repo) !== LOCAL_EXECUTION_HOST_ID) {
+      if (
+        !witness ||
+        getRepoExecutionHostId(repo) !== LOCAL_EXECUTION_HOST_ID ||
+        getRegisteredWorktreeRootsRevision(repo.id) !== witness.authorizedRootsRevision
+      ) {
         return
       }
-      if (
-        witness &&
-        getRegisteredWorktreeRootsRevision(repo.id) === witness.authorizedRootsRevision
-      ) {
-        // Reuse listing roots for authorization to avoid another Git scan and macOS folder-permission prompts.
-        registerWorktreeRootsForRepo(
-          store,
-          repo,
-          [repo.path, ...worktrees.map((worktree) => worktree.path)],
-          gitOptions
-        )
-        witness.rootsRevision = getRegisteredWorktreeRootsRevision(repo.id)
-      }
-      if (changed && observation.outcome.kind === 'rows' && announceListingChange) {
-        observer?.notify(repo.id)
-      }
+      // Reuse listing roots for authorization to avoid another Git scan and macOS folder-permission prompts.
+      registerWorktreeRootsForRepo(
+        store,
+        repo,
+        [repo.path, ...worktrees.map((worktree) => worktree.path)],
+        gitOptions
+      )
+      witness.rootsRevision = getRegisteredWorktreeRootsRevision(repo.id)
     }
   }
 }

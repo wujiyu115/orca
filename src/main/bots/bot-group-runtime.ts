@@ -14,12 +14,10 @@ import type {
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { botGroupRoomMembers, isBotGroupMemberSession } from '../../shared/bots/bot-group'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
-import { botGroupRuntimes } from './bot-group-runtime-registry'
 import { notifyLocalBotOwnershipGone } from '../persistence/window-ownership-item-gone'
 import { BotGroupStore } from './bot-group-store'
-import { QueuedMessageAdmissionUnavailableError } from '../native-chat/agent-session-journal/queued-messages/queued-message-consume-error'
-import { assertGroupQueuedMessageAllowed, isGroupTurnReadFailure } from './bot-group-stopped-turn'
-import { retryBotGroupRecovery } from './bot-group-recovery'
+import { migrateBotGroupHomes } from './bot-group-home-migration'
+import { settleStoredRoomMail } from './bot-group-remote-answers'
 import {
   createBotGroup,
   createBotGroupThread,
@@ -28,8 +26,9 @@ import {
   updateBotGroup
 } from './bot-group-membership'
 import {
+  assertGroupQueuedMessageAllowed,
   readBotGroup,
-  deliverTurn,
+  resumePendingGroupDeliveries,
   sendBotGroupMessage,
   type SendBotGroupMessageOptions
 } from './bot-group-delivery'
@@ -38,8 +37,7 @@ import { stopBotGroup } from './bot-group-stop'
 import type { BotGroupTranscript } from '../../shared/bots/bot-group-transcript'
 import { readBotGroupReplies } from './bot-group-transcript-read'
 import { renameBotGroupThread } from './bot-group-thread-rename'
-import { groupMailHeld, holdGroupMailForRecheck } from './bot-group-held-mail'
-import { isGroupStorageBusy } from './bot-group-write-retry'
+import { pausedBotChatHoldsMail } from './bot-paused-mail'
 import {
   assertGroupPeerScope,
   liveGroupOperation,
@@ -49,14 +47,44 @@ import {
   reserveGroupMailTurn,
   type GroupPeerScope
 } from './bot-group-peer-requests'
+import type { MessageRow } from '../runtime/orchestration/db/orchestration-records'
 import { groupAnswerTurn, saveGroupPeerAnswer } from './bot-group-peer-answer'
 import { noteGroupTurnMailed } from './bot-group-mention-handoffs'
 import { botGroupRoomChat } from './bot-group-automation-run'
 import { nameBotGroupMemberChats } from './bot-group-member-chat-names'
 import type { BotChatLookup } from '../runtime/integrations/automations/runtime-automation-target'
 
-export { startBotGroupsSoon } from './bot-group-recovery'
+const runtimes = new WeakMap<OrcaRuntimeService, BotGroupRuntime>()
 
+/** Cached home folder ids of loaded bot groups without lazily opening SQLite on alert paths. */
+export function loadedBotGroupHomeFolderIds(runtime: OrcaRuntimeService): readonly string[] {
+  return runtimes.get(runtime)?.homeFolderIds() ?? []
+}
+/** The bot acting in the group home `workspaceKey`: the member whose chat the session is,
+ *  else the room's reply bot, else its first member. */
+export function groupHomeMemberBot(
+  runtime: OrcaRuntimeService,
+  workspaceKey: string,
+  sessionId: string | undefined
+): { botId: string; folderWorkspaceId: string } | undefined {
+  const groups = runtimes.get(runtime)
+  if (!groups?.homeFolderIds().some((id) => folderWorkspaceKey(id) === workspaceKey)) {
+    return undefined
+  }
+  const group = groups.store
+    .list()
+    .find((g) => folderWorkspaceKey(g.folderWorkspaceId) === workspaceKey)
+  if (!group) {
+    return undefined
+  }
+  const members = botGroupRoomMembers(group).flat()
+  const botId =
+    members.find((member) => member.sessionId === sessionId)?.botId ??
+    (group.replyMode.kind === 'bot' ? group.replyMode.botId : undefined) ??
+    members[0]?.botId
+  const bot = runtime.bots.list().find((entry) => entry.id === botId)
+  return bot ? { botId: bot.id, folderWorkspaceId: bot.folderWorkspaceId } : undefined
+}
 /** `homeChat`, also finding the group rooms a bot is a member of, where its automations may run. */
 export function withGroupRoomChats(
   runtime: OrcaRuntimeService,
@@ -73,24 +101,26 @@ export function listLocalBotGroupsForOwnership(
   if (!runtime.bots.enabled()) {
     return []
   }
+  const existing = runtimes.get(runtime)
+  if (existing) {
+    return existing.ownershipGroupRefs()
+  }
+  if (!runtime.getExistingOrchestrationDb?.()) {
+    return []
+  }
   try {
-    if (!botGroupRuntimes.has(runtime) && !runtime.getExistingOrchestrationDb?.()) {
-      return []
-    }
     return runtimeBotGroups(runtime).ownershipGroupRefs()
-  } catch (error) {
-    console.warn('[bot-groups] could not read room ownership', error)
+  } catch {
     return []
   }
 }
 
 export function runtimeBotGroups(runtime: OrcaRuntimeService): BotGroupRuntime {
-  let groups = botGroupRuntimes.get(runtime)
-  if (!groups?.ownsDatabase()) {
+  let groups = runtimes.get(runtime)
+  if (!groups) {
     groups = new BotGroupRuntime(runtime)
-    botGroupRuntimes.set(runtime, groups)
+    runtimes.set(runtime, groups)
   }
-  retryBotGroupRecovery(groups)
   return groups
 }
 
@@ -101,27 +131,36 @@ export function botGroupRoomOfSession(runtime: OrcaRuntimeService, sessionId: st
     : null
 }
 
+/** A member's turn ended, so its reply is in the room: the group's home reads unread until seen.
+ *  Where the host owns unread it skips a room on screen; elsewhere the open room clears it. */
+export function markBotGroupRoomUnread(runtime: OrcaRuntimeService, sessionId: string): void {
+  const group = botGroupRoomOfSession(runtime, sessionId)?.group
+  if (!group) {
+    return
+  }
+  const facts = runtime.sidebarFacts
+  if (facts) {
+    facts.sortStamps.noteWorkspaceNews(folderWorkspaceKey(group.folderWorkspaceId))
+    return
+  }
+  void runtime
+    .updateFolderWorkspace(group.folderWorkspaceId, { isUnread: true, lastActivityAt: Date.now() })
+    .catch((error: unknown) => console.warn('[bot-groups] could not mark a room unread', error))
+}
+
+/** After the open returns: give groups saved before homes their own, then resume the group turns a
+ *  restart left between reservation and native admission. */
 /** Bot rules for a chat's mail: group rules for group members, and a paused bot's chats hold
  *  theirs; other sessions pass through. */
 export function botMailOwner(runtime: OrcaRuntimeService): StructuredMailOwner {
   return {
-    mailHeld: (id, mailbox) => groupMailHeld(runtime, id, mailbox),
+    mailHeld: (sessionId) => pausedBotChatHoldsMail(runtime, sessionId),
     beforeSend: (input) =>
       isBotGroupMemberSession(input.sessionId) && runtimeBotGroups(runtime).reserveMailTurn(input),
-    narrowBatch: (sessionId, messages, mailbox) => {
-      if (!isBotGroupMemberSession(sessionId)) {
-        return { messages, ended: [] }
-      }
-      try {
-        return narrowGroupMailBatch(runtimeBotGroups(runtime), sessionId, messages)
-      } catch (error) {
-        if (!isGroupStorageBusy(error)) {
-          throw error
-        }
-        holdGroupMailForRecheck(runtime, sessionId, mailbox)
-        return { messages: [], ended: [], held: true }
-      }
-    }
+    narrowBatch: (sessionId, messages) =>
+      isBotGroupMemberSession(sessionId)
+        ? runtimeBotGroups(runtime).narrowMailBatch(sessionId, messages)
+        : { messages, ended: [] }
   }
 }
 
@@ -130,19 +169,59 @@ export function assertBotGroupQueuedMessageAllowed(
   sessionId: string,
   messageId: string
 ): void {
-  try {
-    if (isBotGroupMemberSession(sessionId)) {
-      runtimeBotGroups(runtime).assertQueuedMessageAllowed(sessionId, messageId)
-    }
-  } catch (error) {
-    throw isGroupTurnReadFailure(error) ? new QueuedMessageAdmissionUnavailableError(error) : error
+  if (isBotGroupMemberSession(sessionId)) {
+    runtimeBotGroups(runtime).assertQueuedMessageAllowed(sessionId, messageId)
   }
 }
 
-export {
-  isBotGroupHomeFolderWorkspace,
-  assertNotBotGroupHomeFolderWorkspace
-} from './bot-group-home-migration'
+export function isBotGroupHomeFolderWorkspace(
+  runtime: Partial<Pick<OrcaRuntimeService, 'getExistingOrchestrationDb'>>,
+  folderWorkspaceId: string
+): boolean {
+  const orchestration = runtime.getExistingOrchestrationDb?.()
+  if (!orchestration) {
+    return false
+  }
+  return new BotGroupStore(orchestration)
+    .list()
+    .some((group) => group.folderWorkspaceId === folderWorkspaceId)
+}
+
+export function assertNotBotGroupHomeFolderWorkspace(
+  runtime: Partial<Pick<OrcaRuntimeService, 'getExistingOrchestrationDb'>>,
+  folderWorkspaceId: string
+): void {
+  if (isBotGroupHomeFolderWorkspace(runtime, folderWorkspaceId)) {
+    throw new Error(
+      'Cannot delete a bot group home folder workspace directly. Delete the bot group instead.'
+    )
+  }
+}
+
+export function startBotGroupsSoon(runtime: OrcaRuntimeService, isCurrent: () => boolean): void {
+  setTimeout(() => {
+    // A database closed before this ran (shutdown, tests) has nothing left to start.
+    const warn = (error: unknown) => console.warn('[bot-groups] start was cut short', error)
+    try {
+      if (isCurrent()) {
+        const groups = runtimeBotGroups(runtime)
+        settleStoredRoomMail(groups)
+        void import('./bot-group-latest')
+          .then(({ resumeBotGroupReplies }) => resumeBotGroupReplies(groups, isCurrent))
+          .catch(warn)
+        void migrateBotGroupHomes(groups)
+          .catch(warn)
+          .then(() => groups.resumePending())
+          .catch(warn)
+          // Chats made before member chats were named after their room.
+          .then(() => nameBotGroupMemberChats(groups, undefined, { kept: true }))
+          .catch(warn)
+      }
+    } catch (error) {
+      warn(error)
+    }
+  }, 0).unref?.()
+}
 
 /** One host's group rooms: the store plus the per-room queue and in-flight deliveries. */
 export class BotGroupRuntime {
@@ -154,7 +233,6 @@ export class BotGroupRuntime {
     | null = null
   /** Serializes membership, send and stop per room. */
   readonly queues = new Map<string, Promise<void>>()
-  readonly pendingHomes = new Set<string>()
   /** Operations whose native admission is in flight. */
   readonly deliveries = new Set<string>()
   /** Mail turns being checked for a dead attempt, last found open, or whose chat answers for them now. */
@@ -163,14 +241,9 @@ export class BotGroupRuntime {
     { state: 'checking' | 'answered' | 'open'; at: number }
   >()
 
-  constructor(
-    readonly runtime: OrcaRuntimeService,
-    readonly db = runtime.getOrchestrationDb()
-  ) {
-    this.store = new BotGroupStore(db)
+  constructor(readonly runtime: OrcaRuntimeService) {
+    this.store = new BotGroupStore(runtime.getOrchestrationDb())
   }
-
-  readonly ownsDatabase = () => !this.db.isClosed && this.runtime.getOrchestrationDb() === this.db
 
   /** Readers re-read; open rooms of `groupId` only, when it is given (a change inside one room). */
   changed(groupId?: string): void {
@@ -187,25 +260,6 @@ export class BotGroupRuntime {
       }))
     }
     return this.ownershipGroupRefsCache
-  }
-
-  homeMemberBot(workspaceKey: string, sessionId?: string) {
-    if (!this.homeFolderIds().some((id) => folderWorkspaceKey(id) === workspaceKey)) {
-      return undefined
-    }
-    const group = this.store
-      .list()
-      .find((g) => folderWorkspaceKey(g.folderWorkspaceId) === workspaceKey)
-    if (!group) {
-      return undefined
-    }
-    const members = botGroupRoomMembers(group).flat()
-    const botId =
-      members.find((member) => member.sessionId === sessionId)?.botId ??
-      (group.replyMode.kind === 'bot' ? group.replyMode.botId : undefined) ??
-      members[0]?.botId
-    const bot = this.runtime.bots.list().find((entry) => entry.id === botId)
-    return bot ? { botId: bot.id, folderWorkspaceId: bot.folderWorkspaceId } : undefined
   }
 
   homeFolderIds(): readonly string[] {
@@ -260,24 +314,7 @@ export class BotGroupRuntime {
     readBotGroupTurnRows(this, params.groupId, params.operationId, params.threadId, signal)
   stop = (groupId: string, botId?: string, threadId?: string) =>
     stopBotGroup(this, groupId, botId, threadId)
-  /** Replay the reserved operation id so a crash after admission never duplicates the turn. */
-  resumePending(isCurrent: () => boolean): void {
-    if (!isCurrent() || !this.runtime.bots.enabled()) {
-      return
-    }
-    for (const { message, turn } of this.store.pending()) {
-      if (this.pendingHomes.has(message.groupId)) {
-        continue
-      }
-      const group = this.db.readBotGroupRecord(message.groupId)
-      if (group === 'missing') {
-        this.store.delivered([turn.operationId])
-      } else if (group !== 'unreadable') {
-        void deliverTurn(this, message, turn, undefined, isCurrent)
-      }
-    }
-  }
-
+  resumePending = () => resumePendingGroupDeliveries(this)
   assertQueuedMessageAllowed = (sessionId: string, operationId: string) =>
     assertGroupQueuedMessageAllowed(this, sessionId, operationId)
   peerScope = (
@@ -289,11 +326,15 @@ export class BotGroupRuntime {
     scope ? assertGroupPeerScope(this, scope) : undefined
   reserveMailTurn = (input: Parameters<StructuredMailboxPointerHost['send']>[0]) =>
     reserveGroupMailTurn(this, input)
+  narrowMailBatch = <T extends Pick<MessageRow, 'id' | 'thread_id' | 'from_handle' | 'reply_to'>>(
+    sessionId: string,
+    messages: T[]
+  ) => narrowGroupMailBatch(this, sessionId, messages)
   captureLiveOperation = (sessionId: string) => liveGroupOperation(this, sessionId)
   answerTurn = (sessionId: string, text: string) => groupAnswerTurn(this, sessionId, text)
   noteMailed = (operationId: string | undefined, botId: string) =>
     noteGroupTurnMailed(this, operationId, botId)
   saveAnswer = (operationId: string, text: string) => saveGroupPeerAnswer(this, operationId, text)
-  recordWorker = (operation: string | null, dispatchId: string) =>
+  recordWorker = (operation: Promise<string | null>, dispatchId: string) =>
     recordGroupWorker(this, operation, dispatchId)
 }

@@ -1,5 +1,4 @@
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native'
-import { CircleCheck } from 'lucide-react-native'
+import { ScrollView, Text, View } from 'react-native'
 import {
   getPRCommentGroupRoot,
   type PRCommentGroup
@@ -15,7 +14,7 @@ import { MobileStateView } from '../../../../components/feedback/MobileStateView
 import { PrMarkdown } from '../PrMarkdown'
 import { PRCommentComposer } from './PRCommentComposer'
 import { PrCommentAvatar } from './PrCommentAvatar'
-import { NavBarButton } from '../../../../components/nav-bar/NavBarButton'
+import { PrMiniButton } from '../PrMiniButton'
 import { PrThreadCode } from './PrThreadCode'
 import {
   PR_COMMENT_AVATAR,
@@ -80,7 +79,6 @@ export function PrThreadScreen({
   const location = prCommentLocation(root)
   const filePath = root.path
   const canResolve = actions !== undefined && isResolvableComment(root)
-  const resolveBusy = Boolean(canResolve && root.threadId && actions.isResolveBusy(root.threadId))
   return (
     <ScreenFrame
       title={
@@ -103,17 +101,14 @@ export function PrThreadScreen({
       backLabel={backLabel ?? t('pullRequest.screens.backToComments', 'Back to comments')}
       trailing={
         canResolve ? (
-          <NavBarButton
-            icon={resolveBusy ? ResolvingIcon : CircleCheck}
-            active={root.isResolved === true}
-            accessibilityLabel={
+          <PrMiniButton
+            label={
               root.isResolved
                 ? t('pullRequest.commentCard.unresolve', 'Unresolve')
                 : t('pullRequest.commentCard.resolve', 'Resolve')
             }
             onPress={() => void actions.toggleResolve(root)}
-            disabled={resolveBusy}
-            busy={resolveBusy}
+            busy={root.threadId ? actions.isResolveBusy(root.threadId) : false}
           />
         ) : undefined
       }
@@ -182,10 +177,6 @@ export function PrThreadScreen({
       </ScrollView>
     </ScreenFrame>
   )
-}
-
-function ResolvingIcon({ color }: { color?: string }) {
-  return <ActivityIndicator size="small" color={color} />
 }
 
 const stylesSheet = themedStyleSheet((colors) => ({

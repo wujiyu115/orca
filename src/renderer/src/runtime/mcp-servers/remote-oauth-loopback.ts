@@ -100,7 +100,7 @@ function watchLoopbackListener(
     })
 }
 
-export function createManagedLoopback(
+function createManagedLoopback(
   api: NonNullable<Window['api']['oauthLoopback']>,
   initialId: string
 ) {

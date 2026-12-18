@@ -14,8 +14,7 @@ export type RuntimeWorkspaceFileOwner = RuntimeWorkspaceFileRoot & {
 export function findRuntimeWorkspaceFileOwner(
   roots: readonly RuntimeWorkspaceFileRoot[],
   absolutePath: string,
-  executionHostId: ExecutionHostId,
-  alias?: string
+  executionHostId: ExecutionHostId
 ): RuntimeWorkspaceFileOwner | null {
   let best: RuntimeWorkspaceFileOwner | null = null
   let bestRootLength = -1
@@ -24,9 +23,7 @@ export function findRuntimeWorkspaceFileOwner(
     if (root.executionHostId !== executionHostId) {
       continue
     }
-    const relativePath =
-      relativePathInsideRoot(root.rootPath, absolutePath) ??
-      (alias ? relativePathInsideRoot(root.rootPath, alias) : null)
+    const relativePath = relativePathInsideRoot(root.rootPath, absolutePath)
     if (relativePath === null) {
       continue
     }

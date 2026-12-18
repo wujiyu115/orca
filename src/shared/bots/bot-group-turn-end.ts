@@ -85,15 +85,10 @@ export function botGroupSavedTurnNoReplyKind(
 
 const EMPTY_ITEMS: AgentJournalRenderItem[] = []
 
-/** Only the latest post is still working while the shared turn runs. `openerKeepsTurn`: the turn
- *  is the opener's, so this post shows none of its own once it stops working. */
+/** Only the latest post is still working while the shared turn runs. */
 export function readBotGroupDisplayTurn(saved: BotGroupTurn, read?: BotGroupLiveReader) {
   if (saved.frozenItems || !read) {
-    return {
-      turn: saved,
-      journalItems: saved.frozenItems ?? EMPTY_ITEMS,
-      openerKeepsTurn: saved.openerKeepsTurn === true
-    }
+    return { turn: saved, journalItems: saved.frozenItems ?? EMPTY_ITEMS }
   }
   const { operationId, workerDispatchIds } = saved
   const stretch = read.stretch?.(operationId, workerDispatchIds)
@@ -102,9 +97,5 @@ export function readBotGroupDisplayTurn(saved: BotGroupTurn, read?: BotGroupLive
     stretch?.continuedBy && saved.reply === undefined
       ? { ...saved, continuedBy: stretch.continuedBy, reply: null }
       : saved
-  return {
-    turn,
-    journalItems,
-    openerKeepsTurn: saved.openerKeepsTurn === true || stretch?.openerKeepsTurn === true
-  }
+  return { turn, journalItems }
 }

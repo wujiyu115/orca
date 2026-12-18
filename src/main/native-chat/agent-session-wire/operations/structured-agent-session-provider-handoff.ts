@@ -22,7 +22,6 @@ import { isAgentChatPermissionChoice } from '../../../../shared/agent-launch/per
 import { tuiAgentDisplayName } from '../../../../shared/agent-launch/catalog/tui-agent-display-names'
 import {
   agentChatPermissionModes,
-  chatAsksNoApprovals,
   savedChatPermissionMode
 } from '../../../../shared/agent-launch/permissions/agent-chat-permission-support'
 import { projectStructuredAgentSessionMessages } from '../../../../shared/agent-session/view/structured-agent-session-message-projection'
@@ -164,13 +163,8 @@ export function queuedPickApprovalRefusal(
 export function queuedPickPermissionMode(
   agent: StructuredAgentId,
   pickedMode: string | undefined,
-  current: AgentSessionRecord,
-  configuredMode?: (agent: StructuredAgentId, record: AgentSessionRecord) => string | null
+  currentMode: string | undefined
 ): string | undefined {
-  // An agent that asks no approvals has no mode to carry, so `agent` gets its configured default.
-  const currentMode = chatAsksNoApprovals(current.provider)
-    ? (configuredMode?.(agent, current) ?? undefined)
-    : current.permissionMode
   const picked = resolveCompatiblePermissionMode(agent, pickedMode, currentMode)
   const breadth = (mode: string | undefined) => PERMISSION_BREADTH.indexOf(mode ?? '')
   return breadth(picked) > Math.max(breadth(currentMode), 0)

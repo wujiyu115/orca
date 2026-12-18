@@ -74,6 +74,3 @@ export function useBotActivityAuthorityRead(bot: Bot | null): {
   )
   return { read, currentRead, refresh, refreshSettled }
 }
-
-export const readBotActivity = (bot: Bot) =>
-  activityRead.snapshot(botRefKey(bot))?.activity ?? NO_ACTIVITY

@@ -32,8 +32,8 @@ import {
 } from './bot-item-held-answers'
 import {
   botItemOtherDraftsScope,
-  readBotItemLineDrafts,
-  writeBotItemLineDrafts
+  readBotItemOtherDrafts,
+  writeBotItemOtherDrafts
 } from './bot-item-other-drafts'
 import { botItemSkippedLinesScope, writeBotItemSkippedLines } from './use-bot-item-skipped-lines'
 import { useBotItemPendingComments } from './use-bot-item-pending-comments'
@@ -197,10 +197,7 @@ it('drops the Other… words of a line once the host has the comment that answer
   }
   const shape = botItemQuestionShape({ text: botItemAskText(ask), ask })
   const scope = botItemOtherDraftsScope(bot, uid, 'e2')
-  writeNativeChatDraftCache(
-    scope,
-    writeBotItemLineDrafts(shape, [{ words: 'EU only' }, { words: 'after review' }])
-  )
+  writeNativeChatDraftCache(scope, writeBotItemOtherDrafts(shape, ['EU only', 'after review']))
   host.commentOnBotItem.mockResolvedValue({ eventId: 'e3' })
   const hook = renderHook(() => useBotItemPendingComments(bot, uid, []))
   act(() =>
@@ -211,9 +208,10 @@ it('drops the Other… words of a line once the host has the comment that answer
     })
   )
   await waitFor(() =>
-    expect(
-      readBotItemLineDrafts(shape, readNativeChatDraftCache(scope)).map((line) => line.words)
-    ).toEqual(['', 'after review'])
+    expect(readBotItemOtherDrafts(shape, readNativeChatDraftCache(scope))).toEqual([
+      '',
+      'after review'
+    ])
   )
 })
 

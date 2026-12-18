@@ -1,13 +1,7 @@
 // A status line Orca writes into a bot's chat, as the journal shows it: no turn, no notification.
 import { randomUUID } from 'node:crypto'
 import type { AgentJournalPlainStatusItem } from '../../shared/agent-session/journal/agent-session-journal-types'
-import type { StructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
-
-export type ChatStatusLineHost = Pick<
-  StructuredAgentSessionHost,
-  'captureAgentStartDestination' | 'appendAgentStart'
->
 
 /** An Orca status line in a chat; a failed write is logged, never thrown. */
 export function noteInChat(sessionId: string | undefined, text: string): void {
@@ -20,24 +14,17 @@ export function writeInChat(
   body: AgentJournalPlainStatusItem,
   idPrefix: string
 ): void {
-  const host = getStructuredAgentSessionHost()
-  if (sessionId && host) {
-    void writeInChatThrough(host, sessionId, body, `${idPrefix}:`)
+  if (!sessionId) {
+    return
   }
-}
-
-/** `writeInChat` through `host`, settled once the line is written or the failure logged. */
-export async function writeInChatThrough(
-  host: ChatStatusLineHost,
-  sessionId: string,
-  body: AgentJournalPlainStatusItem,
-  messageIdPrefix: string
-): Promise<void> {
   try {
-    const destination = await host.captureAgentStartDestination(sessionId)
-    if (destination) {
-      const line = { body, messageId: `${messageIdPrefix}${randomUUID()}` }
-      await host.appendAgentStart(destination, line, Date.now())
+    const host = getStructuredAgentSessionHost()
+    const destination = host?.captureAgentStartDestination(sessionId)
+    if (host && destination) {
+      const line = { body, messageId: `${idPrefix}:${randomUUID()}` }
+      void destination
+        .then((captured) => captured && host.appendAgentStart(captured, line, Date.now()))
+        .catch((error: unknown) => console.warn('[bots] chat status line failed', error))
     }
   } catch (error) {
     console.warn('[bots] chat status line failed', error)

@@ -126,16 +126,11 @@ export function releaseCatalogWitness(observation: WorktreeCatalogObservation | 
   }
 }
 
-export type WorktreeCatalogPublication = {
-  success: WorktreeCatalogObservation | null
-  failure: WorktreeCatalogObservation | null
-  revision: number
-  announcedRevision?: number
-  observerId?: symbol
-}
-
 export function publishCatalogObservation(
-  entry: WorktreeCatalogPublication,
+  entry: {
+    success: WorktreeCatalogObservation | null
+    failure: WorktreeCatalogObservation | null
+  },
   observation: WorktreeCatalogObservation,
   plan: WorktreeCatalogFlightPlan,
   live: boolean,
@@ -147,9 +142,6 @@ export function publishCatalogObservation(
     if (live && (entry.failure?.startedAt ?? -1) <= observation.startedAt) {
       stampUnavailableRootFailure(entry.failure, observation)
       entry.failure = observation
-      if (isCurrent) {
-        entry.announcedRevision = undefined
-      }
     }
     return
   }
@@ -158,21 +150,13 @@ export function publishCatalogObservation(
     releaseCatalogWitness(observation)
     return
   }
-  const previous = entry.success
-  releaseCatalogWitness(previous)
+  releaseCatalogWitness(entry.success)
   entry.success = observation
   if (entry.failure && entry.failure.startedAt <= observation.startedAt) {
     entry.failure = null
   }
   if (isCurrent) {
-    // A newly registered runtime must be able to warm its first resolved snapshot.
-    const announce =
-      previous?.outcome.kind === 'rows' &&
-      entry.observerId === plan.observerId &&
-      entry.announcedRevision !== entry.revision
-    entry.observerId = plan.observerId
-    entry.announcedRevision = undefined
-    plan.observed?.(observation, announce)
+    plan.observed?.(observation)
   }
 }
 

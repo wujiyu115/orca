@@ -166,47 +166,39 @@ export function useMobileWorkerAutoClose(
   return { state, nowMs, keepOpen }
 }
 
-/** For a long-pressed worker tab: Keep open while it may still close, Allow auto-close once kept. */
-export function useMobileWorkerKeepOpenActions(
+/** For a long-pressed worker tab the user kept open: the sheet's Allow Auto-Close, else nothing. */
+export function useMobileAllowAutoCloseActions(
   client: RpcClient | null,
   subject: MobileWorkerSubject | null
 ): ActionSheetAction[] {
   const t = useMobileTranslation()
   const supported = useHostKeepsWorkersOpen()
-  const [read, setRead] = useState<{ subject: MobileWorkerSubject; kept: boolean } | null>(null)
+  const [kept, setKept] = useState<MobileWorkerSubject | null>(null)
   const key = subject ? JSON.stringify(subject) : null
   useEffect(() => {
-    setRead(null)
+    setKept(null)
     if (!client || !subject || !supported) {
       return
     }
     let cancelled = false
     void readMobileWorkerAutoClose(client, subject).then((state) => {
-      if (!cancelled && state) {
-        setRead({ subject, kept: state.kept })
+      if (!cancelled && state?.kept) {
+        setKept(subject)
       }
     })
     return () => {
       cancelled = true
     }
   }, [client, key, supported])
-  if (!client || !read) {
+  if (!client || !kept) {
     return []
   }
-  // The strip offers Keep open only once the countdown runs; this reaches a worker that still works.
   return [
-    read.kept
-      ? {
-          id: 'allowAutoClose',
-          label: t('session.sheets.allowAutoClose', 'Allow auto-close'),
-          icon: Timer,
-          onPress: () => void setMobileWorkerKeptOpen(client, read.subject, false).catch(() => {})
-        }
-      : {
-          id: 'keepOpen',
-          label: t('session.workerAutoClose.keepOpen', 'Keep open'),
-          icon: Timer,
-          onPress: () => void setMobileWorkerKeptOpen(client, read.subject, true).catch(() => {})
-        }
+    {
+      id: 'allowAutoClose',
+      label: t('session.sheets.allowAutoClose', 'Allow auto-close'),
+      icon: Timer,
+      onPress: () => void setMobileWorkerKeptOpen(client, kept, false).catch(() => {})
+    }
   ]
 }

@@ -1,4 +1,3 @@
-import { whenBrowserRoutePartitionsReady } from '../../routing/partitions/browser-route-partition-retirement-gate'
 import { boundRoutePartition } from './browser-client-route-cookie-import'
 import { forgetClientRouteCookieImportSource } from './client-route-cookie-import-source-store'
 import { getPairedRuntimeBrowserClientRouteIdentity } from '../../client-hosts/lifecycle/paired-runtime-browser-client-host-state'
@@ -10,12 +9,6 @@ export async function clearClientRouteProfileCookies(
   profileId: string
 ): Promise<boolean | null> {
   const routeIdentity = getPairedRuntimeBrowserClientRouteIdentity(environmentId)
-  const isCurrent = () =>
-    getPairedRuntimeBrowserClientRouteIdentity(environmentId) === routeIdentity
-  await whenBrowserRoutePartitionsReady()
-  if (!isCurrent()) {
-    return false
-  }
   if (!routeIdentity) {
     return null
   }
@@ -26,5 +19,5 @@ export async function clearClientRouteProfileCookies(
   if (partition !== null) {
     await clearRoutePartitionCookies(partition)
   }
-  return isCurrent()
+  return true
 }

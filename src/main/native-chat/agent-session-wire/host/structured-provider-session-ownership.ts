@@ -18,7 +18,6 @@ export type StructuredProviderSessionOwnership = {
   provider: StructuredAgentId
   providerSessionId: string
   conversationName?: string
-  leaseNeverAcquired: boolean
   ownerObservation: AgentSessionOwnerObservation
   /** `head`: the conversation the chat continues now; `earlier`: one its chain held before. */
   role: 'head' | 'earlier'
@@ -45,7 +44,6 @@ export function listStructuredProviderSessionOwnership(
                   provider: record.provider,
                   providerSessionId: history.rowSessionId(link),
                   conversationName: record.conversationName,
-                  leaseNeverAcquired: record.leaseNeverAcquired,
                   ownerObservation: record.ownerObservation,
                   // A repeat resume link of the head's id is the head too.
                   role: keysMayMatch(key, headKey) ? ('head' as const) : ('earlier' as const),
@@ -58,14 +56,9 @@ export function listStructuredProviderSessionOwnership(
   })
 }
 
-/** A writer is ruled out only by a never-acquired lease or a proven exit. */
-export function agentSessionLeasePossiblyWriting(
-  holding: StructuredProviderSessionOwnership
-): boolean {
-  return (
-    !holding.leaseNeverAcquired &&
-    agentSessionOwnerObservationVerdict(holding.ownerObservation) !== 'exited'
-  )
+/** Fail closed: only a lease released on proof its owner exited can't be writing. */
+export function agentSessionLeasePossiblyWriting(lease: AgentSessionOwnerObservation): boolean {
+  return agentSessionOwnerObservationVerdict(lease) !== 'exited'
 }
 
 /** Agents whose chats let a terminal resume the same conversation once the chat stopped writing. */
@@ -77,6 +70,6 @@ export function sameIdTerminalResumeEnabled(_provider: StructuredAgentId): boole
 export function terminalResumeBlocked(holding: StructuredProviderSessionOwnership): boolean {
   return (
     !sameIdTerminalResumeEnabled(holding.provider) ||
-    (holding.role === 'head' && agentSessionLeasePossiblyWriting(holding))
+    (holding.role === 'head' && agentSessionLeasePossiblyWriting(holding.ownerObservation))
   )
 }

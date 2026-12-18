@@ -99,24 +99,18 @@ export async function computeWorkspaceRootWithin(
   settings: { workspaceDir: string; wslMirrorDistro?: string },
   deadlineMs: number,
   // Injected by main so this shared module stays free of main-only gate imports.
-  readHome: (distro: string) => Promise<string | null> = getWslHomeAsync,
-  onDeadline?: () => void
+  readHome: (distro: string) => Promise<string | null> = getWslHomeAsync
 ): Promise<string> {
   const distro = mirrorDistroForWorkspaceRoot(repoPath, settings)
   if (!distro) {
     return workspaceRootForMirrorHome(repoPath, settings.workspaceDir, null)
   }
-  const deadlineToken = Symbol('deadline')
   let timer: ReturnType<typeof setTimeout> | undefined
-  const deadline = new Promise<typeof deadlineToken>((resolve) => {
-    timer = setTimeout(() => resolve(deadlineToken), deadlineMs)
+  const deadline = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), deadlineMs)
   })
   try {
     const home = await Promise.race([readHome(distro), deadline])
-    if (home === deadlineToken) {
-      onDeadline?.()
-      return workspaceRootForMirrorHome(repoPath, settings.workspaceDir, null)
-    }
     return workspaceRootForMirrorHome(repoPath, settings.workspaceDir, home)
   } finally {
     clearTimeout(timer)

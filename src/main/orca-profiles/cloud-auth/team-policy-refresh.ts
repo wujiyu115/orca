@@ -23,7 +23,7 @@ export function scheduleTeamPolicyRefresh(
     const delay =
       !state || stopped
         ? undefined
-        : !hasRefreshed
+        : !hasRefreshed && state !== 'personal'
           ? FIRST_REFRESH_MS
           : state === 'governed'
             ? TEAM_REFRESH_INTERVAL_MS

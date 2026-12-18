@@ -2,12 +2,11 @@ import * as z from 'zod'
 import type { ProviderAccountOrder } from '../../../src/shared/agent-accounts/provider-account-order'
 import { ProviderAccountOrderSchema } from '../../../src/shared/settings/provider-account-order-schema'
 import { defineHostQuery } from '../query/host-query'
-import { connectionHostSettingsRead } from '../query/host-settings-query'
 import { settingsSignal } from '../query/settings-query-signal'
 import { bindDeferredRpcOperation, defineRpcOperation } from '../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../transport/rpc/rpc-operation-result-reader'
 
-const rawReadOrder = bindDeferredRpcOperation(
+const readOrder = bindDeferredRpcOperation(
   defineRpcOperation({
     name: 'settings.mobile-provider-account-order',
     method: 'settings.get',
@@ -27,7 +26,6 @@ const rawReadOrder = bindDeferredRpcOperation(
     )
   })
 )
-const readOrder = connectionHostSettingsRead(rawReadOrder, 'in-flight')
 
 export const ACCOUNTS_HOST_TARGET = { exec: 'local' } as const
 export const NO_ACCOUNT_ORDER_INPUT = {}

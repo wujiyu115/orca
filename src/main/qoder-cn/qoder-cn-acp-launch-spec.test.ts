@@ -132,7 +132,6 @@ describe('QODER_CN_LAUNCH_SPEC', () => {
       provider: 'qoder-cn',
       providerSessionId: 'sess-1',
       wslDistro: null,
-      leaseNeverAcquired: false,
       ownerObservation: {
         claimStatus: 'released',
         handoffStage: null,

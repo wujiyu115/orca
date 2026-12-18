@@ -1,4 +1,3 @@
-import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import {
   noteBrowserGuestIdleDiscard,
   setBrowserGuestSemanticVisibility,
@@ -46,7 +45,7 @@ import { setGuestHtmlFullscreenVisibility } from '../../window/presentation/webv
 
 const completedDiscards = new WeakMap<Electron.WebContents, Map<number, string>>()
 
-export function registerBrowserGuestDiscardHandlers(registrar: IpcHandleRegistrar): void {
+export function registerBrowserGuestDiscardHandlers(): void {
   const scheduler = getBrowserPageIdleDiscard()
   ipcMain.removeAllListeners('browser:reportGuestVisibility')
   ipcMain.on('browser:reportGuestVisibility', (event, report: BrowserGuestVisibilityReport) => {
@@ -93,7 +92,8 @@ export function registerBrowserGuestDiscardHandlers(registrar: IpcHandleRegistra
       scheduler.refuse(request.browserPageId, request.webContentsId, request.policyToken)
     }
   })
-  registrar.handle(
+  ipcMain.removeHandler('browser:preparePageAttach')
+  ipcMain.handle(
     'browser:preparePageAttach',
     async (
       event,
@@ -166,13 +166,15 @@ export function registerBrowserGuestDiscardHandlers(registrar: IpcHandleRegistra
       }
     }
   )
-  registrar.handle('browser:waitForPageRestore', (event, marker: unknown) =>
+  ipcMain.removeHandler('browser:waitForPageRestore')
+  ipcMain.handle('browser:waitForPageRestore', (event, marker: unknown) =>
     isTrustedBrowserRenderer(event.sender) && typeof marker === 'string'
       ? waitForBrowserPageRestore(marker, event.sender.id)
       : false
   )
   ipcMain.removeAllListeners('browser:reserveGuestDiscard')
-  registrar.handle(
+  ipcMain.removeHandler('browser:reserveGuestDiscard')
+  ipcMain.handle(
     'browser:reserveGuestDiscard',
     async (
       event,
@@ -247,7 +249,8 @@ export function registerBrowserGuestDiscardHandlers(registrar: IpcHandleRegistra
     }
   )
   ipcMain.removeAllListeners('browser:acknowledgeGuestRemoval')
-  registrar.handle(
+  ipcMain.removeHandler('browser:acknowledgeGuestRemoval')
+  ipcMain.handle(
     'browser:acknowledgeGuestRemoval',
     (event, args: { browserPageId?: unknown; webContentsId?: unknown }) => {
       if (
@@ -268,7 +271,8 @@ export function registerBrowserGuestDiscardHandlers(registrar: IpcHandleRegistra
         : false
     }
   )
-  registrar.handle(
+  ipcMain.removeHandler('browser:wakeClientPage')
+  ipcMain.handle(
     'browser:wakeClientPage',
     (event, args: { browserPageId?: unknown; pageHostGeneration?: unknown }) => {
       const gen = args?.pageHostGeneration
@@ -283,7 +287,8 @@ export function registerBrowserGuestDiscardHandlers(registrar: IpcHandleRegistra
       return wakeBrowserClientPage(args.browserPageId, event.sender.id, gen)
     }
   )
-  registrar.handle(
+  ipcMain.removeHandler('browser:getGuestDiscardProtection')
+  ipcMain.handle(
     'browser:getGuestDiscardProtection',
     (event, args: { browserPageId: string; webContentsId: number }) => {
       if (!isTrustedBrowserRenderer(event.sender) || typeof args?.browserPageId !== 'string') {

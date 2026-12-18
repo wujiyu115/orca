@@ -1,4 +1,3 @@
-import { markWorktreeCatalogRefreshAnnounced } from '../../../workspaces/catalog/repo-worktree-catalog-owner'
 import { onMcpHostListSignInChanged } from '../../../mcp-servers/mcp-host-list-sign-in'
 // Keeps the host list's epoch following sign-ins while chat MCP launch code stays lazy.
 import '../../../mcp-servers/mcp-host-list-epoch-sync'
@@ -34,17 +33,14 @@ export abstract class RuntimeWorkspaceCatalogEvents extends OrcaRuntimeWithGetSt
   // Catalog changes need fresh Git scans; metadata-only edits do not.
   notifyWorktreeCatalogChangedForRemoteClients(repoId: string): void {
     this.invalidateWorktreeScanCacheForRepo(repoId)
-    this.notifyPublishedCatalog(repoId)
-  }
-
-  notifyWorktreeHeadsPatchedForRemoteClients(repoId: string): void {
-    this.notifyPublishedCatalog(repoId)
-  }
-
-  // Keep freshly scanned rows and patched heads authoritative while clients refetch.
-  protected notifyPublishedCatalog(repoId: string): void {
     if (this.soleLocalRepo(repoId)) {
-      markWorktreeCatalogRefreshAnnounced(repoId)
+      this.notifyWorktreesChangedForRemoteClients(repoId)
+    }
+  }
+
+  // Head patches keep the patched scan authoritative; only clients refetch.
+  notifyWorktreeHeadsPatchedForRemoteClients(repoId: string): void {
+    if (this.soleLocalRepo(repoId)) {
       this.notifyWorktreesChangedForRemoteClients(repoId)
     }
   }

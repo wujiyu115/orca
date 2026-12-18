@@ -95,7 +95,8 @@ export default function CombinedDiffViewer({
   const [viewSeed] = useState(() =>
     readCombinedDiffViewSeed(viewStateKey, file.worktreeId, succession)
   )
-  const [viewSeedConsumed, setViewSeedConsumed] = useState(false)
+  // Without remembered drafts the seed and the empty pre-build sections list the same rows.
+  const [viewSeedConsumed, setViewSeedConsumed] = useState(viewSeed.unsavedEntries.length === 0)
   const markViewSeedConsumed = useCallback(() => setViewSeedConsumed(true), [])
   const entrySet = useCombinedDiffEntrySet({
     file,

@@ -1,15 +1,10 @@
-import { agentSessionLeaseNeverAcquired } from './agent-session-lease-adjudication'
 import type { AgentSessionLease, AgentSessionRecord } from '../agent-session-record'
 
 export type AgentSessionConversationView = Readonly<ReturnType<typeof agentSessionConversationView>>
 export type AgentSessionOwnerObservation = AgentSessionConversationView['ownerObservation']
 
 type ConversationFacts = Omit<AgentSessionRecord, 'lease'> & {
-  lease: AgentSessionObservedLease
-}
-
-export type AgentSessionObservedLease = Omit<AgentSessionLease, 'minimumNextFence'> & {
-  minimumNextFence?: unknown
+  lease: Omit<AgentSessionLease, 'minimumNextFence'> & { minimumNextFence?: unknown }
 }
 
 export const AGENT_SESSION_FOUNDING_FENCE = 1
@@ -47,7 +42,6 @@ export function agentSessionConversationView(record: ConversationFacts) {
     ...conversation,
     currentFence: lease.runtimeFence,
     neverStarted: agentSessionNeverStarted(record),
-    leaseNeverAcquired: agentSessionLeaseNeverAcquired(lease),
     ownerObservation: {
       claimStatus,
       handoffStage,

@@ -59,7 +59,7 @@ export class StructuredMailOverdue {
   forMailbox(
     mailboxHandle: string,
     host: {
-      mailHeld?: (sessionId: string, mailboxHandle?: string) => boolean
+      mailHeld?: (sessionId: string) => boolean
       idle?: (sessionId: string) => Promise<boolean>
     }
   ) {
@@ -68,8 +68,7 @@ export class StructuredMailOverdue {
       let read = idle.get(sessionId)
       if (!read) {
         read = Promise.resolve(
-          !host.mailHeld?.(sessionId, mailboxHandle) &&
-            (host.idle?.(sessionId).catch(() => false) ?? false)
+          !host.mailHeld?.(sessionId) && (host.idle?.(sessionId).catch(() => false) ?? false)
         )
         idle.set(sessionId, read)
       }

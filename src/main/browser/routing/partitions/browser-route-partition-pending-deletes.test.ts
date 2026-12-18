@@ -37,7 +37,7 @@ const removeDirectory = (directory: string) => rm(directory, { recursive: true, 
 
 it('deletes queued folders on the next start and forgets them', async () => {
   const a = folder('a')
-  await queueBrowserRoutePartitionDirectoryDelete(listPath, a)
+  queueBrowserRoutePartitionDirectoryDelete(listPath, a)
   expect(
     await deletePendingBrowserRoutePartitionDirectories({
       filePath: listPath,
@@ -53,8 +53,8 @@ it('deletes queued folders on the next start and forgets them', async () => {
 it('keeps a folder bound again since it was queued, and retries one that failed', async () => {
   const rebound = folder('rebound')
   const busy = folder('busy')
-  await queueBrowserRoutePartitionDirectoryDelete(listPath, rebound)
-  await queueBrowserRoutePartitionDirectoryDelete(listPath, busy)
+  queueBrowserRoutePartitionDirectoryDelete(listPath, rebound)
+  queueBrowserRoutePartitionDirectoryDelete(listPath, busy)
   const failures = await deletePendingBrowserRoutePartitionDirectories({
     filePath: listPath,
     partitionDataRoot: partitions,
@@ -122,13 +122,13 @@ it('compares Windows partition folders case-insensitively', async () => {
 it('keeps a folder queued while an earlier delete is in flight', async () => {
   const a = folder('a')
   const late = folder('late')
-  await queueBrowserRoutePartitionDirectoryDelete(listPath, a)
+  queueBrowserRoutePartitionDirectoryDelete(listPath, a)
   await deletePendingBrowserRoutePartitionDirectories({
     filePath: listPath,
     partitionDataRoot: partitions,
     isBound: () => false,
     removeDirectory: async (directory) => {
-      await queueBrowserRoutePartitionDirectoryDelete(listPath, late)
+      queueBrowserRoutePartitionDirectoryDelete(listPath, late)
       await removeDirectory(directory)
     }
   })

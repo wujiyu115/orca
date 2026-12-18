@@ -142,7 +142,7 @@ export function registerSessionHandlers(store: Store, runtime: OrcaRuntimeServic
     unkept?: Record<string, string[]>
   } => {
     const stored = isFenced(hostId) ? null : store.getWorkspaceSession(hostId)
-    const own = stored && windowSessionWrite(hostId, toPatch(stored), stored, entries)
+    const own = stored && windowSessionWrite(hostId, toPatch(stored), stored)
     if (!stored || !own) {
       return { status: 'skipped' }
     }

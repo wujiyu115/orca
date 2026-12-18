@@ -5,7 +5,6 @@ import {
   replaceMobileMarkdownPairedMarkupTags,
   stripMobileMarkdownMarkupTags
 } from './mobile-markdown-preview-tag-stripper'
-import { headingLine, withHeadingBreaks } from './mobile-markdown-image-token'
 
 // Avoid repeated entity decoding: escaped README &amp;lt; must not become real tag and disappear.
 const escapedHtmlEntityTokens = [
@@ -136,16 +135,13 @@ function pixels(value: string): number | undefined {
   return match ? Number(match[1]) : undefined
 }
 
-/** The `<img>` tags in HTML with a source `accepts` takes (https by default), where they sit, and their authored width. */
-export function htmlImages(
-  html: string,
-  accepts: (src: string) => boolean = (src) => /^https:\/\//i.test(src)
-): HtmlImage[] {
+/** The `<img>` tags in HTML with an https source, where they sit, and their authored width. */
+export function htmlImages(html: string): HtmlImage[] {
   return [...html.matchAll(imageTagPattern)].flatMap((match) => {
     const src = attrValue(match[0], 'src')
     const width = pixels(attrValue(match[0], 'width'))
     const height = pixels(attrValue(match[0], 'height'))
-    return accepts(src)
+    return /^https:\/\//i.test(src)
       ? [
           {
             start: match.index,
@@ -320,7 +316,7 @@ export function normalizeMobileMarkdownPreviewHtml(content: string): string {
     next,
     ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'],
     (name, inner) => {
-      const text = stripTags(normalizeInlineHtml(headingLine(inner)))
+      const text = stripTags(normalizeInlineHtml(inner))
       return text ? `\n${'#'.repeat(Number(name.slice(1)))} ${text}\n` : '\n'
     }
   )
@@ -334,9 +330,5 @@ export function normalizeMobileMarkdownPreviewHtml(content: string): string {
   next = normalizeInlineHtml(next)
   next = stripTags(next)
 
-  return restoreMarkdownCode(
-    withHeadingBreaks(restoreEscapedHtmlEntities(next)),
-    codeSpans,
-    placeholderPrefix
-  )
+  return restoreMarkdownCode(restoreEscapedHtmlEntities(next), codeSpans, placeholderPrefix)
 }

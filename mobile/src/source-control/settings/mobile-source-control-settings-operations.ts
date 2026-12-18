@@ -1,4 +1,3 @@
-import { connectionHostSettingsRead } from '../../query/host-settings-query'
 import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
 import type { RpcCompatibleReader } from '../../transport/rpc/rpc-operation-contract'
 import { normalizeSourceControlGroupOrder } from '../../../../src/shared/source-control/listing/source-control-group-order'
@@ -52,7 +51,7 @@ const sourceControlSettingsReader: RpcCompatibleReader<
   }
 }
 
-const rawSourceControlSettingsRead = bindDeferredRpcOperation(
+export const sourceControlSettingsRead = bindDeferredRpcOperation(
   defineRpcOperation({
     name: 'settings.source-control-settings-or-skip',
     method: 'settings.get',
@@ -60,8 +59,4 @@ const rawSourceControlSettingsRead = bindDeferredRpcOperation(
     barrier: 'after-caller-barrier',
     read: sourceControlSettingsReader
   })
-)
-export const sourceControlSettingsRead = connectionHostSettingsRead(
-  rawSourceControlSettingsRead,
-  'in-flight'
 )

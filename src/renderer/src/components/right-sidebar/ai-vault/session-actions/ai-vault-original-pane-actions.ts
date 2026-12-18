@@ -2,8 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { useShallow } from '@/store/shallow'
 import { toast } from 'sonner'
 import { activateTabAndFocusPane } from '@/lib/workspace/tabs/activate-tab-and-focus-pane'
-import { activateAndRevealWorkspaceWithOutcome } from '@/lib/workspace/activation/worktree-activation'
-import { workspaceNavigationRequested } from '@/lib/workspace/activation/worktree-activation-outcome'
+import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
 import { findFolderWorkspaceOwner } from '@/lib/workspace/ownership/folder-workspace-runtime-owner'
 import { useAppStore } from '@/store/index'
 import {
@@ -152,9 +151,8 @@ export function useAiVaultOriginalPaneActions(): {
 }
 
 function revealSessionWorkspace(workspaceId: string): boolean {
-  const outcome = activateAndRevealWorkspaceWithOutcome(workspaceId)
-  if (workspaceNavigationRequested(outcome)) {
-    return 'opened' in outcome
+  if (activateAndRevealWorkspace(workspaceId) !== false) {
+    return true
   }
   // Folder activation explains a refusal itself once it resolves the folder; anything else is gone.
   const scope = parseWorkspaceKey(workspaceId)

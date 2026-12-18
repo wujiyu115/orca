@@ -19,10 +19,6 @@ const ORIGIN_ICONS: Record<BotChatOrigin, ComponentType<{ className?: string }>>
   side: MessageSquare
 }
 
-function knownOrigin(origin: BotChatOrigin): BotChatOrigin {
-  return Object.hasOwn(ORIGIN_ICONS, origin) ? origin : 'side'
-}
-
 type ChatKind = Pick<BotChatTreeChat, 'origin' | 'homeOf'>
 
 function useChatKindLabel({ origin, homeOf }: ChatKind): string {
@@ -30,8 +26,7 @@ function useChatKindLabel({ origin, homeOf }: ChatKind): string {
   if (homeOf) {
     return t('bots.chats.personHome', '{{name}}’s Home', { name: homeOf })
   }
-  const kind = knownOrigin(origin)
-  switch (kind) {
+  switch (origin) {
     case 'home':
       return t('bots.chats.home', 'Home Chat')
     case 'slack':
@@ -45,7 +40,7 @@ function useChatKindLabel({ origin, homeOf }: ChatKind): string {
     case 'lark':
     case 'imessage':
       return t('bots.chats.kindConnector', '{{source}} chat', {
-        source: CONNECTOR_SOURCE_NAMES[kind]
+        source: CONNECTOR_SOURCE_NAMES[origin]
       })
     case 'automation':
       return t('bots.chats.kindAutomation', 'Automation run')
@@ -101,8 +96,8 @@ export function BotChatStatusSlot({
   const liveState = useBotChatStateLabel(chat.live)
   const stopped = liveState === null && stop !== null
   const state = stopped ? usageLimitStopTip(t, stop) : liveState
-  // Another person's Home Chat draws a house, as the viewer's own does; unknown origins fall back to MessageSquare.
-  const Icon = ORIGIN_ICONS[chat.homeOf ? 'home' : knownOrigin(chat.origin)]
+  // Another person's Home Chat draws a house, as the viewer's own does.
+  const Icon = ORIGIN_ICONS[chat.homeOf ? 'home' : chat.origin]
   return (
     <StateIndicatorTooltip label={state ? `${kind} · ${state}` : kind}>
       {/* The row's label carries kind and state. */}

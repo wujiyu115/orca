@@ -482,10 +482,7 @@ describe('history window crossing sequence groups', () => {
     }))
     const newerRows: SequencedRow[] = [
       { ...user('sent-user'), sequence: 11 },
-      ...Array.from({ length: 10 }, (_, i) => ({
-        ...turn(`sent-turn-${i}`, 'sent-user'),
-        sequence: 12 + i
-      }))
+      { ...turn('sent-turn', 'sent-user'), sequence: 12 }
     ]
     const db = openSequencedDb([...olderRows, ...batchRows, ...newerRows])
     try {
@@ -497,10 +494,11 @@ describe('history window crossing sequence groups', () => {
       if (!hydrate.ok) {
         return
       }
-      expect(hydrate.page.items).toHaveLength(batchRows.length + newerRows.length)
+      expect(hydrate.page.items).toHaveLength(116)
       expect(hydrate.page.items.map((item) => item.itemId)).toEqual([
         ...batchRows.map((row) => row.itemId),
-        ...newerRows.map((row) => row.itemId)
+        'sent-user',
+        'sent-turn'
       ])
       expect(hydrate.page.hasOlder).toBe(true)
       expect(hydrate.page.window.nextCursor).toEqual({ epoch: 'epoch', sequence: 10 })
@@ -652,14 +650,7 @@ describe('history window crossing sequence groups', () => {
       sequence: 10,
       sequenceIndex: i
     }))
-    const fittingNewerRows: SequencedRow[] = [
-      { ...user('sent-user'), sequence: 11 },
-      ...Array.from({ length: 10 }, (_, i) => ({
-        ...turn(`sent-turn-${i}`, 'sent-user'),
-        sequence: 12 + i
-      }))
-    ]
-    const fittingDb = openSequencedDb([...olderRows, ...fittingBatch, ...fittingNewerRows])
+    const fittingDb = openSequencedDb([...olderRows, ...fittingBatch, ...newerRows])
     try {
       const queuedFit = readJournalDomainHistoryPage(fittingDb, {
         sessionId: target.sessionId,
@@ -673,7 +664,7 @@ describe('history window crossing sequence groups', () => {
       if (!queuedFit.ok) {
         return
       }
-      expect(queuedFit.page.items).toHaveLength(fittingBatch.length + fittingNewerRows.length)
+      expect(queuedFit.page.items).toHaveLength(116)
 
       fittingDb
         .prepare(
@@ -688,7 +679,7 @@ describe('history window crossing sequence groups', () => {
       if (!legacyFit.ok) {
         return
       }
-      expect(legacyFit.page.items).toHaveLength(fittingBatch.length + fittingNewerRows.length)
+      expect(legacyFit.page.items).toHaveLength(116)
     } finally {
       fittingDb.close()
     }

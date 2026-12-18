@@ -24,7 +24,7 @@ describe('termination-barrier binary output', () => {
         encoding: 'buffer',
         timeout: 2_000
       })
-    ).resolves.toEqual({ stdout, stderr, stdoutTruncated: false })
+    ).resolves.toEqual({ stdout, stderr })
   })
 
   it('preserves bytes and the nonzero exit status on failure', async () => {
@@ -70,10 +70,6 @@ describe('termination-barrier binary output', () => {
         { encoding: 'buffer', timeout: 2_000 },
         termination
       )
-    ).resolves.toEqual({
-      stdout,
-      stderr: Buffer.concat([stderr, Buffer.from([255, 128])]),
-      stdoutTruncated: false
-    })
+    ).resolves.toEqual({ stdout, stderr: Buffer.concat([stderr, Buffer.from([255, 128])]) })
   })
 })

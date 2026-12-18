@@ -72,10 +72,6 @@ export type HomeBotRow =
       line: BotRowLine | null
       /** `preview` lists what waits on the owner. */
       asking: boolean
-      /** Its items in Needs you, as its computer counts them; absent on a kept row. */
-      itemsNeedingYou?: number
-      /** The people asking it for access; absent on a kept row. */
-      accessRequests?: readonly ConnectorAccessRequest[]
     })
   | HomeSharedAgentRow
   | (HomeRowBase & {
@@ -183,9 +179,7 @@ export function botRow(
   },
   t: Translate
 ): HomeBotRow {
-  const accessRequests = asks.access.filter(
-    (request) => request.botId === bot.id && request.expiresAt > now
-  )
+  const access = asks.access.filter((request) => request.botId === bot.id).length
   const othersWork = asks.own?.others
   const facts = {
     paused: bot.paused,
@@ -197,7 +191,7 @@ export function botRow(
       ...(asks.own?.chats ? { chats: asks.own.chats } : {}),
       waits: answer.waits[bot.id] ?? [],
       ...(asks.workers ? { workers: asks.workers } : {}),
-      itemsNeedingYou: (answer.needsYou[bot.id] ?? 0) + accessRequests.length
+      itemsNeedingYou: (answer.needsYou[bot.id] ?? 0) + access
     }
   }
   const rows = readersRows(
@@ -226,13 +220,11 @@ export function botRow(
     ),
     line,
     asking,
-    itemsNeedingYou: answer.needsYou[bot.id] ?? 0,
-    accessRequests,
     preview: asking
       ? waitsLine(
           {
             asks: needsYou - (asks.workers?.permission ?? 0) - facts.line.itemsNeedingYou,
-            access: accessRequests.length,
+            access,
             workers: asks.workers?.permission ?? 0,
             items: answer.needsYou[bot.id] ?? 0
           },

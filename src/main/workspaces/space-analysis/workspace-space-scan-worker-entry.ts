@@ -5,10 +5,7 @@ import type {
   WorkspaceSpaceScanWorkerRequest,
   WorkspaceSpaceScanWorkerResponse
 } from './workspace-space-scan-worker-protocol'
-import {
-  installWorkerSendLedger,
-  signalHostedUtilityWorkerLoaded
-} from '../../worker-threads/worker-send-ledger'
+import { installWorkerSendLedger } from '../../worker-threads/worker-send-ledger'
 
 installWorkerSendLedger('orca-workspace-space-scan')
 
@@ -47,4 +44,3 @@ port.on('message', (request: WorkspaceSpaceScanWorkerRequest) => {
     }
   )
 })
-signalHostedUtilityWorkerLoaded()

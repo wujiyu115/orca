@@ -86,7 +86,7 @@ export type EvalHostState = {
   /** Work the bot started before the run, by the conversation it came from. */
   recorded?: {
     dispatchId: string
-    source: 'slack' | 'linear' | 'github' | 'chat'
+    source: 'slack' | 'linear' | 'github'
     externalId: string
     title: string
   }[]

@@ -53,14 +53,9 @@ export class BotItemsStore extends BotItemsOwner {
     db: SyncDatabase,
     readOnly: boolean,
     canMutateSchema = !readOnly,
-    private slackIntentsEnabled = BOT_ITEM_QUESTION_ORIGIN_CARD_ENABLED
+    private readonly slackIntentsEnabled = BOT_ITEM_QUESTION_ORIGIN_CARD_ENABLED
   ) {
     super(db, readOnly, canMutateSchema)
-  }
-
-  /** Updates the live host toggle for creating new Slack item-question intents without reopening. */
-  setSlackIntentsEnabled(enabled: boolean): void {
-    this.slackIntentsEnabled = enabled
   }
 
   private hasSlackIntents = (): boolean =>

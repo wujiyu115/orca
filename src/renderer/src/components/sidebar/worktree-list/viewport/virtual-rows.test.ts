@@ -106,15 +106,11 @@ describe('getActiveStickyIndexesForScroll', () => {
 
 describe('getStickyHeaderRowProps', () => {
   it('positions unpinned rows and marks only a pinned row with a push range', () => {
-    const item = { start: 120, size: 38 }
-    const slot = { 'data-worktree-virtual-row-start': 120, 'data-worktree-virtual-row-size': 38 }
-    expect(getStickyHeaderRowProps(item, false, { start: 1, end: 2 })).toEqual({
-      ...slot,
+    expect(getStickyHeaderRowProps(false, 120, { start: 1, end: 2 })).toEqual({
       style: { transform: 'translateY(120px)' }
     })
-    expect(getStickyHeaderRowProps(item, true, null)).toEqual(slot)
-    expect(getStickyHeaderRowProps(item, true, { start: 564, end: 600 })).toEqual({
-      ...slot,
+    expect(getStickyHeaderRowProps(true, 120, null)).toEqual({})
+    expect(getStickyHeaderRowProps(true, 120, { start: 564, end: 600 })).toEqual({
       style: {
         '--worktree-sticky-push-range': '564px 600px',
         '--worktree-sticky-push': '-36px'

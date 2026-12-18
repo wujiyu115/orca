@@ -1,8 +1,5 @@
 import type Database from '../../sqlite/sync-database'
-import type {
-  AgentSessionHistoryPage,
-  AgentSessionHistoryResult
-} from '../../../shared/agent-session/agent-session-wire'
+import type { AgentSessionHistoryResult } from '../../../shared/agent-session/agent-session-wire'
 import type { AgentJournalCursor } from '../../../shared/agent-session/journal/agent-session-journal-identity'
 import type {
   AgentJournalRenderItem,
@@ -23,7 +20,7 @@ import {
   readJournalDomainSourceBody
 } from './journal-domain-source-items'
 import { JournalSqlScope } from './journal-sql-scope'
-import { fittingJournalDomainEventCount } from './journal-domain-history-event-fit'
+import { fittingJournalDomainEventCount } from './journal-domain-history-window'
 import { readJournalDomainClientItems } from './journal-domain-item-presentation'
 import { findSequenceGap, resolveJournalResume } from './replay/journal-cursor'
 import type { JournalDomainEventChanges } from './journal-domain-schema'
@@ -42,25 +39,15 @@ export function readJournalDomainForwardHistory(
   cursor: AgentJournalCursor | undefined,
   limit: number,
   reader: Pick<HistoryReader, 'form' | 'budgetBytes'>,
+  latestTurn: AgentJournalRenderItem | null,
   readSnapshot: JournalDomainHistorySnapshotReader,
   reset: (
     reason: Extract<AgentSessionHistoryResult, { ok: false }>['reset']
   ) => AgentSessionHistoryResult,
   queuedImages?: QueuedImageHistoryPolicy,
   useStoredClientForms = queuedImages === undefined,
-  ownAgent = false,
-  hydrate?: () => AgentSessionHistoryPage
+  ownAgent = false
 ): AgentSessionHistoryResult {
-  if (hydrate && cursor) {
-    const resume = resolveJournalDomainResume(head, cursor)
-    if (!resume.ok) {
-      return reset(resume.reset)
-    }
-    if (head.cursor.sequence - resume.afterSequence > limit) {
-      return { ok: true, page: hydrate() }
-    }
-  }
-  const latestTurn = latestTurnItem(db, head)
   // One bounded identity read serves the size admission and the builder's lookahead.
   const links = queuedImages && new Map(queuedImages.links)
   const rawSince = cursor && readJournalDomainEvents(db, head, cursor, limit + 1, links)
@@ -91,9 +78,7 @@ export function readJournalDomainForwardHistory(
     {
       readSince: (after, count = limit + 1) =>
         since?.ok
-          ? since.rows.length <= count
-            ? since
-            : { ...since, rows: since.rows.slice(0, count), through: since.rows[count - 1]!.seq }
+          ? firstEvents(since, count)
           : (since ?? readJournalDomainEvents(db, head, after, count, links)),
       canonicalItemId: (itemId) => itemId,
       hasSubmission: () => false,
@@ -121,19 +106,14 @@ export function readJournalDomainForwardHistory(
   )
 }
 
-const resolveJournalDomainResume = (head: JournalDomainHistoryHead, cursor: AgentJournalCursor) =>
-  resolveJournalResume(
-    {
-      epoch: head.cursor.epoch,
-      lastSequence: head.cursor.sequence,
-      oldestSequence: head.retainedSequence + 1
-    },
-    cursor
-  )
-
-type DomainEventsSince =
-  | Exclude<JournalReadSince, { ok: true }>
-  | { ok: true; rows: JournalOutcomeReadRow[]; through: number; cursor: AgentJournalCursor }
+function firstEvents(
+  since: Extract<JournalReadSince, { ok: true }>,
+  count: number
+): JournalReadSince {
+  return since.rows.length <= count
+    ? since
+    : { ...since, rows: since.rows.slice(0, count), through: since.rows[count - 1]!.seq }
+}
 
 /** Retained events start after the pruned-through cursor; a missing sequence resets, never pages partially. */
 function readJournalDomainEvents(
@@ -142,8 +122,22 @@ function readJournalDomainEvents(
   cursor: AgentJournalCursor,
   limit: number,
   queueLinks?: Map<string, readonly string[]>
-): DomainEventsSince {
-  const resume = resolveJournalDomainResume(head, cursor)
+):
+  | Exclude<JournalReadSince, { ok: true }>
+  | {
+      ok: true
+      rows: JournalOutcomeReadRow[]
+      through: number
+      cursor: AgentJournalCursor
+    } {
+  const resume = resolveJournalResume(
+    {
+      epoch: head.cursor.epoch,
+      lastSequence: head.cursor.sequence,
+      oldestSequence: head.retainedSequence + 1
+    },
+    cursor
+  )
   if (!resume.ok) {
     return resume
   }

@@ -24,11 +24,10 @@ import {
 import type {
   JournalItemKindsSelection,
   JournalMessageOptions,
-  JournalNamedTurn,
-  JournalOptionsContext
+  JournalNamedTurn
 } from './journal-reads'
 import {
-  journalDomainContextFloor,
+  journalDomainContextHead,
   readJournalDomainContinuation,
   type JournalContinuationRead,
   type JournalContinuationReadResult
@@ -56,7 +55,7 @@ export type JournalSqlItemRead =
   | { kind: 'canonical-item-ids'; itemIds: readonly string[] }
   | { kind: 'context-floor' }
   | { kind: 'running-turn'; root?: true }
-  | { kind: 'options-context'; includeUsage: boolean }
+  | { kind: 'context-usage' }
   | { kind: 'thread-goal-source' }
   | { kind: 'claude-snapshot' }
   | { kind: 'named-turn'; turnId: string }
@@ -72,7 +71,7 @@ export type JournalSqlItemReadResult =
   | { kind: 'canonical-item-ids'; items: { itemId: string; canonicalItemId: string }[] }
   | { kind: 'context-floor'; floor: AgentJournalCursor | null }
   | { kind: 'running-turn'; running: { item: AgentJournalRenderItem; turnId: string } | null }
-  | { kind: 'options-context'; context: JournalOptionsContext }
+  | { kind: 'context-usage'; usage: AgentSessionContextUsage }
   | { kind: 'thread-goal-source'; source: JournalThreadGoalSource }
   | { kind: 'claude-snapshot'; snapshot: ClaudeJournalSnapshot }
   | { kind: 'named-turn'; turn: JournalNamedTurn }
@@ -180,8 +179,18 @@ export function readJournalDomainItems(
     }
     case 'items-by-kind':
       return { kind: 'items-by-kind', ...readItemsByKind(db, prefix, operation) }
-    case 'context-floor':
-      return { kind: operation.kind, floor: journalDomainContextFloor(db, target) }
+    case 'context-floor': {
+      const row = db
+        .prepare(`SELECT sequence FROM journal_items INDEXED BY journal_items_context_clear
+        WHERE session_id=? AND epoch=? AND hidden=0 AND context_clear=1 ORDER BY sequence DESC LIMIT 1`)
+        .get(...prefix)
+      return {
+        kind: 'context-floor',
+        floor: row
+          ? { epoch: journalDomainContextHead(db, target).epoch, sequence: Number(row.sequence) }
+          : null
+      }
+    }
     case 'running-turn': {
       const root = operation.root ? 'AND (root=1 OR context_clear=1)' : ''
       const row = db.prepare(`${TURN_MARKERS} ${root} ${NEWEST_TURN_FIRST} LIMIT 1`).get(...prefix)
@@ -193,15 +202,8 @@ export function readJournalDomainItems(
           : null
       }
     }
-    case 'options-context':
-      return {
-        kind: operation.kind,
-        context: {
-          floor: journalDomainContextFloor(db, target),
-          goalSource: readThreadGoal(db, prefix),
-          ...(operation.includeUsage ? { contextUsage: readContextUsage(db, prefix) } : {})
-        }
-      }
+    case 'context-usage':
+      return { kind: 'context-usage', usage: readContextUsage(db, prefix) }
     case 'claude-snapshot':
       return {
         kind: 'claude-snapshot',

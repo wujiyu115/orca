@@ -122,8 +122,7 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
   const hostPlatform = repoServer ? desktopPlatform : repoRuntime.hostPlatform
   const selectedRepoConnectionId = group ? null : (selectedRepo?.connectionId ?? null)
   const executionTarget = useNewWorkspaceExecutionTarget({
-    ...formHost,
-    hostId,
+    client,
     connectionId: selectedRepoConnectionId,
     repoId: group ? undefined : selectedRepo?.id,
     ready: group != null || repoCatalog.selectionSettled,
@@ -173,7 +172,7 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
   const agentSelection = useNewWorkspaceAgentSelection({
     visible,
     runtimeSettings: runtime.runtimeSettings,
-    detection: executionTarget.agentDetection
+    detectedAgentIds: executionTarget.detectedAgentIds
   })
   const retiredNamesRefreshKey = useMemo(
     () => buildRetiredWorktreeNamesRefreshKey(existingWorktreePaths),
@@ -204,7 +203,7 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
     setAgentOverridden: agentSelection.setAgentOverridden,
     runtimeSettings: runtime.runtimeSettings,
     setRuntimeSettings: runtime.setRuntimeSettings,
-    detectedAgentIds: executionTarget.agentDetection.ids,
+    detectedAgentIds: executionTarget.detectedAgentIds,
     sshGate: executionTarget.sshGate,
     composer,
     note,
@@ -280,14 +279,10 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
     : null
   const needsSetupChoice = Boolean(setupScript.setupCommand) && setupScript.setupRunPolicy === 'ask'
   const canCreate =
-    agentSelection.canCreateWithAgent &&
-    (group
-      ? !groupCreate.creating
-      : selectedRepo != null &&
-        !createSubmit.creating &&
-        !executionTarget.sshGate.requiresConnection &&
-        (!needsSetupChoice || setupScript.setupDecisionChoice != null) &&
-        !groupPick.missingName)
+    selectedRepo != null &&
+    !createSubmit.creating &&
+    !executionTarget.sshGate.requiresConnection &&
+    (!needsSetupChoice || setupScript.setupDecisionChoice != null)
 
   function openPicker(view: 'project' | 'runTarget' | 'agent'): void {
     Keyboard.dismiss()
@@ -346,7 +341,6 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
         sshGate={executionTarget.sshGate}
         composer={composer}
         selectedAgent={agentSelection.selectedAgent}
-        agentDetectionNotice={agentSelection.formNotice}
         showAdvanced={showOptions}
         note={note}
         setupCommand={setupScript.setupCommand}
@@ -357,7 +351,7 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
         waitForSetup={setupScript.waitForSetup}
         error={error}
         creating={createSubmit.creating || groupCreate.creating}
-        canCreate={canCreate}
+        canCreate={group ? !groupCreate.creating : canCreate && !groupPick.missingName}
         optionsAvailable={!group}
         onClose={onClose}
         onOpenExternalUrl={openExternalUrl}
@@ -396,7 +390,8 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
         groupPickerItems={groupPick.options}
         selectedProjectId={groupPick.pickedName ? groupPick.selectedOptionId : selectedProjectId}
         runTargetPickerItems={runTargetPickerItems}
-        agentPicker={agentSelection.picker}
+        pickerAgentOptions={agentSelection.pickerAgentOptions}
+        selectedAgent={agentSelection.selectedAgent}
         setupTrustPrompt={createSubmit.setupTrustPrompt}
         creating={createSubmit.creating}
         onSourceRepoChange={(repo) => selectRepo(repo, false)}
@@ -410,7 +405,10 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
           composer.handleClearSmartNameSelection()
           groupPick.pick(picked)
         }}
-        onAgentChange={lockWith(agentSelection.selectAgent)}
+        onAgentChange={lockWith((agent) => {
+          agentSelection.setAgentOverridden(true)
+          agentSelection.setSelectedAgent(agent)
+        })}
         onTransitionToForm={() => navigation.transitionDrawer('form')}
         onApproveSetupTrust={(alwaysTrust) => void createSubmit.approveSetupTrust(alwaysTrust)}
         onSkipSetupTrust={createSubmit.skipSetupTrust}

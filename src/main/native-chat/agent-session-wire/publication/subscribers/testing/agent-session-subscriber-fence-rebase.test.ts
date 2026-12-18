@@ -48,17 +48,9 @@ describe('subscriber fence rebase on same-epoch attach', () => {
     })
 
     for (let index = 0; index < 80; index++) {
-      const body =
-        index >= 70
-          ? { kind: 'turn' as const, turnId: `turn-${index}`, state: 'completed' as const }
-          : {
-              kind: 'message' as const,
-              role: 'user' as const,
-              blocks: [{ type: 'text' as const, text: `row-${index}` }]
-            }
       await journal.appendItem(
         { provider: 'codex', threadId: 'thread-1', turnId: 'turn-1', ordinal: index },
-        body,
+        { kind: 'message', role: 'user', blocks: [{ type: 'text', text: `row-${index}` }] },
         { fence: 1, turnScope: AGENT_JOURNAL_THREAD_SCOPE }
       )
     }

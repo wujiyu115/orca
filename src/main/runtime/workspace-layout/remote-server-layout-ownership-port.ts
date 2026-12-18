@@ -31,15 +31,10 @@ import {
 } from '../../../shared/workspace-layout/editor-tabs/workspace-layout-editor-tab-file'
 import { serverTabIdOf } from '../../../shared/workspace-layout/published-layout/server-layout-ids'
 import type { PureClientDesktopOverlay } from '../../../shared/workspace-session/pure-client-desktop-overlay'
-import { peekBrowserClientHostId } from '../../browser/client-hosts/lifecycle/browser-client-host-id'
 import type { WorkspaceTabOverviewEntry } from '../window-ownership/window-hidden-tabs-overview'
 import type { GroupLayoutCommand } from '../window-ownership/window-group-commit'
 import { tagUpstreamReplyFrameSeq } from '../terminal/surface/workspace-layout-stream-hydration'
 import type { RemoteServerLayoutCache } from './remote-server-layout-cache'
-import {
-  isHiddenDesktopOnlyOverviewTab,
-  remoteOverviewBrowserTitle
-} from './remote-server-overlay-drafts'
 import type { RemoteServerLayoutTransport } from './remote-server-layout-types'
 import type { RemoteServerUpstreamSession } from './remote-server-upstream-session'
 import { fileBaseName } from '../files/file-paths'
@@ -67,8 +62,9 @@ export function environmentIdOfHost(hostId: ExecutionHostId | null | undefined):
   return parsed?.kind === 'runtime' ? parsed.environmentId : null
 }
 
-export const environmentIdOfWorkspace = (ws: WorkspaceIdentity): string | null =>
-  environmentIdOfHost(getExecutionHostIdFromWorktreeHostIdentity(ws))
+export function environmentIdOfWorkspace(ws: WorkspaceIdentity): string | null {
+  return environmentIdOfHost(getExecutionHostIdFromWorktreeHostIdentity(ws))
+}
 
 function publishedTabLabel(tab: PublishedTab, layout: PublishedWorkspaceLayout): string {
   const custom = tab.customTitle?.trim()
@@ -86,10 +82,14 @@ function publishedTabLabel(tab: PublishedTab, layout: PublishedWorkspaceLayout):
     )
   }
   if (tab.kind === 'browser') {
-    return layout.browserTabs.find((entry) => entry.id === tab.entityId)?.label?.trim() || 'Browser'
+    const browserTab = layout.browserTabs.find((entry) => entry.id === tab.entityId)
+    return browserTab?.label?.trim() || 'Browser'
   }
-  if (tab.kind === 'agent-session' || tab.kind === 'simulator') {
-    return tab.kind === 'agent-session' ? 'Chat' : 'Mobile Emulator'
+  if (tab.kind === 'agent-session') {
+    return 'Chat'
+  }
+  if (tab.kind === 'simulator') {
+    return 'Mobile Emulator'
   }
   const file = tab.editorView?.file ?? editorTabFile(layout, tab.entityId)
   const path = file?.relativePath || file?.filePath
@@ -102,16 +102,18 @@ export function remoteTabLabel(
   desktopTabId: string
 ): string | null {
   const translated = cache.desktopLayout(workspaceKey)
-  const tab = translated?.published.tabs.find((entry) => entry.id === desktopTabId)
-  return translated && tab ? publishedTabLabel(tab, translated.published) : null
+  if (!translated) {
+    return null
+  }
+  const tab = translated.published.tabs.find((entry) => entry.id === desktopTabId)
+  return tab ? publishedTabLabel(tab, translated.published) : null
 }
 
 /** Build Cmd+J cross-window overview entries directly from desktop main's in-memory remote layout cache. */
 export function buildRemoteWorkspaceTabOverview(
   ws: WorkspaceIdentity,
   cache: RemoteServerLayoutCache,
-  desktopOverlay?: PureClientDesktopOverlay | null,
-  ownHostClientId?: string | null
+  desktopOverlay?: PureClientDesktopOverlay | null
 ): WorkspaceTabOverviewEntry[] {
   const workspaceKey = getWorktreeIdFromHostIdentity(ws)
   const translated = cache.desktopLayout(workspaceKey)
@@ -139,9 +141,6 @@ export function buildRemoteWorkspaceTabOverview(
         tab.kind === 'browser'
           ? published.browserTabs.find((entry) => entry.id === tab.entityId)
           : undefined
-      if (isHiddenDesktopOnlyOverviewTab(published, browserTab, desktopOverlay, ownHostClientId)) {
-        continue
-      }
       let isDirty: boolean | undefined
       if (tab.kind === 'editor') {
         if (tab.editorView?.view.mode === 'markdown-preview') {
@@ -152,7 +151,11 @@ export function buildRemoteWorkspaceTabOverview(
             published.editorDrafts?.[editorFileKey(file)]?.dirtyDraftContent !== undefined ||
             published.editorDrafts?.[editorFileKey({ filePath: file.filePath })]
               ?.dirtyDraftContent !== undefined
-          isDirty = hasDraft ? true : desktopOverlay !== undefined ? false : undefined
+          if (hasDraft) {
+            isDirty = true
+          } else if (desktopOverlay !== undefined) {
+            isDirty = false
+          }
         }
       }
       out.push({
@@ -162,12 +165,7 @@ export function buildRemoteWorkspaceTabOverview(
         entityId: tab.entityId,
         groupId: group.id,
         contentType: tab.kind,
-        title: remoteOverviewBrowserTitle(
-          tab,
-          browserTab,
-          desktopOverlay,
-          publishedTabLabel(tab, published)
-        ),
+        title: publishedTabLabel(tab, published),
         ...(file?.relativePath ? { secondaryText: file.relativePath } : {}),
         ...(file?.filePath ? { filePath: file.filePath } : {}),
         ...(browserTab ? { pageId: browserTab.pageIds?.[0] ?? tab.entityId } : {}),
@@ -183,16 +181,10 @@ export function buildRemoteWorkspaceTabOverview(
 export function readRemoteWorkspaceTabOverview(
   ws: WorkspaceIdentity,
   session: RemoteServerUpstreamSession | undefined,
-  readOverlay: (environmentId: string) => PureClientDesktopOverlay | null,
-  ownHostClientId: string | null = peekBrowserClientHostId()
+  readOverlay: (environmentId: string) => PureClientDesktopOverlay | null
 ): WorkspaceTabOverviewEntry[] {
   return session
-    ? buildRemoteWorkspaceTabOverview(
-        ws,
-        session.cache,
-        readOverlay(session.environmentId),
-        ownHostClientId
-      )
+    ? buildRemoteWorkspaceTabOverview(ws, session.cache, readOverlay(session.environmentId))
     : []
 }
 
@@ -307,13 +299,18 @@ export async function applyRemoteDirectCommand(
     return { ok: false, code: 'workspace_not_found' }
   }
   const reply = await transport.applyLayout(session.environmentId, serverCommand)
-  if (!reply || !reply.ok) {
-    return reply ?? { ok: false, code: 'group_set_changed' }
+  if (!reply) {
+    return { ok: false, code: 'group_set_changed' }
   }
-  const result = translateServerResultForDesktop(
-    session.cache,
-    getWorktreeIdFromHostIdentity(ws),
-    reply.result
-  )
-  return tagUpstreamReplyFrameSeq({ ...reply, result })
+  if (!reply.ok) {
+    return reply
+  }
+  return tagUpstreamReplyFrameSeq({
+    ...reply,
+    result: translateServerResultForDesktop(
+      session.cache,
+      getWorktreeIdFromHostIdentity(ws),
+      reply.result
+    )
+  })
 }

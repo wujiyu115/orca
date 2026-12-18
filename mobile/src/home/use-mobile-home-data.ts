@@ -14,7 +14,6 @@ import {
   type AgentListInput
 } from '../agents/agent-list-rows'
 import { useAgentActivityWrites } from '../agents/use-agent-activity-writes'
-import { activityNeedsYouCount } from '../activity/activity-entries'
 import { accountsSnapshotOptions } from '../accounts/accounts-snapshot-stream'
 import type { AccountsSnapshot } from '../accounts/accounts-snapshot'
 import {
@@ -299,15 +298,8 @@ export function useMobileHomeData() {
     subscribed: homeFocused
   })
 
-  // Activity's badge from these counts alone, so it shows before that tab reads any items.
-  const activityNeedsYou = useMemo(
-    () => activityNeedsYouCount(agentsNeedingYou, bots.rows),
-    [agentsNeedingYou, bots.rows]
-  )
-
   return {
     ...connections,
-    activityNeedsYou,
     accountsByHost,
     applyAgentActivity: agentActivity.apply,
     activeAgents,

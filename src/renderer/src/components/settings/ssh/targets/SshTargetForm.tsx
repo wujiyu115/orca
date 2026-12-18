@@ -240,8 +240,6 @@ export function SshTargetForm({
               <SshHostAdvancedFields
                 offerProxyConnectionReuse
                 offerReconnectOnLaunch
-                targetId={editingId}
-                onOpenRoutingSettings={() => onOpenChange(false)}
                 open={advancedOpen}
                 onOpenChange={setAdvancedOpen}
                 form={form}

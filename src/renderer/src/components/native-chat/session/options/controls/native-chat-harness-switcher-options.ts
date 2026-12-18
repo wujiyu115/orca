@@ -91,17 +91,14 @@ export function harnessSwitcherValue(
 export function liveHarnessPick(
   picked: Record<string, string> | undefined,
   live: readonly SessionOptionDescriptor[],
-  entry: AgentPickerEntry | undefined,
-  modelPicked = false
+  entry: AgentPickerEntry | undefined
 ): [SessionOptionDescriptor, SessionOptionValue][] {
   return Object.entries(picked ?? {})
     .filter(([id]) => PICKED_IDS.has(id))
     .sort(([a], [b]) => Number(b === 'model') - Number(a === 'model'))
     .flatMap(([id, value]) => {
       const row = live.find((candidate) => candidate.id === id)
-      // Why: a picked model passes even when shown; the popover's set writes it only if default or unknown.
-      const repick = modelPicked && id === 'model'
-      if (!row || row.action || (descriptorValue(row) === value && !repick)) {
+      if (!row || row.action || descriptorValue(row) === value) {
         return []
       }
       if (!row.settable && !codexPickerOffersEffort(entry, live, picked, row)) {

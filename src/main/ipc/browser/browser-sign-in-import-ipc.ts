@@ -1,4 +1,4 @@
-import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { ipcMain } from 'electron'
 import {
   BROWSER_SIGN_IN_IMPORT_OFFER_LIST_CHANNEL,
   BROWSER_SIGN_IN_IMPORT_OFFER_RESPOND_CHANNEL,
@@ -25,8 +25,7 @@ const ACTIONS: readonly BrowserSignInImportOfferAction[] = ['not-now', 'never', 
 let stopSettingsSync: (() => void) | undefined
 
 export function registerBrowserSignInImportHandlers(
-  store: BrowserSignInImportSettingsSource,
-  registrar: IpcHandleRegistrar
+  store: BrowserSignInImportSettingsSource
 ): void {
   setBrowserSignInImportEnabledSource(
     () => store.getSettings().browserSuggestSignInImport !== false
@@ -43,8 +42,10 @@ export function registerBrowserSignInImportHandlers(
       )
       .catch(() => {})
   })
+  ipcMain.removeHandler(BROWSER_SIGN_IN_IMPORT_OFFER_LIST_CHANNEL)
+  ipcMain.removeHandler(BROWSER_SIGN_IN_IMPORT_OFFER_RESPOND_CHANNEL)
 
-  registrar.handle(
+  ipcMain.handle(
     BROWSER_SIGN_IN_IMPORT_OFFER_LIST_CHANNEL,
     async (event): Promise<BrowserSignInImportOfferChangedEvent[]> => {
       if (!isTrustedBrowserRenderer(event.sender) || !browserSignInImportOffersLoaded()) {
@@ -55,7 +56,7 @@ export function registerBrowserSignInImportHandlers(
     }
   )
 
-  registrar.handle(
+  ipcMain.handle(
     BROWSER_SIGN_IN_IMPORT_OFFER_RESPOND_CHANNEL,
     async (
       event,

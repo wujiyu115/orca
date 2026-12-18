@@ -4,7 +4,6 @@ import { setRuntimeBrowserCommandsFactory } from '../runtime/browser/installatio
 import { setBrowserHostClientProfileResolver } from '../runtime/browser-host/profiles/browser-host-client-profile-metadata'
 import { getLoadedBrowserSessionRegistry } from '../browser/loaded-browser-singletons'
 import { setManagedBrowserProfileDeleter } from '../runtime/browser-host/profiles/managed-browser-profile-removal'
-import { loadBrowserHub } from '../browser/hub/browser-hub-loader'
 
 type BrowserCommandMember = (this: RuntimeBrowserCommands, ...args: unknown[]) => unknown
 
@@ -30,7 +29,6 @@ function createLazyRuntimeBrowserCommands(host: RuntimeBrowserCommandHost): Runt
     if (!instancePromise) {
       const pending = Promise.all([
         import('../runtime/browser/commands/browser-commands'),
-        loadBrowserHub(),
         host.ensureAgentBrowserBridge?.() ?? Promise.resolve(null)
       ])
         .then(([{ RuntimeBrowserCommands }]) => new RuntimeBrowserCommands(host))
@@ -57,12 +55,6 @@ function createLazyRuntimeBrowserCommands(host: RuntimeBrowserCommandHost): Runt
   })
 }
 
-// Browser commands, extension commands and profile removal all act on the hub's sessions and guests.
-async function importWithBrowserHub<T>(load: () => Promise<T>): Promise<T> {
-  const [loaded] = await Promise.all([load(), loadBrowserHub()])
-  return loaded
-}
-
 /** Installs desktop browser command factories while deferring Chromium command/extension modules until first use. */
 export function installElectronBrowserCommands(): void {
   setRuntimeBrowserCommandsFactory(createLazyRuntimeBrowserCommands, {
@@ -71,15 +63,11 @@ export function installElectronBrowserCommands(): void {
     extensions: {
       list: async (params) =>
         (
-          await importWithBrowserHub(
-            () => import('../browser/extensions/browser-extension-commands')
-          )
+          await import('../browser/extensions/browser-extension-commands')
         ).desktopBrowserExtensions.list(params),
       reload: async (params) =>
         (
-          await importWithBrowserHub(
-            () => import('../browser/extensions/browser-extension-commands')
-          )
+          await import('../browser/extensions/browser-extension-commands')
         ).desktopBrowserExtensions.reload(params)
     }
   })
@@ -89,9 +77,7 @@ export function installElectronBrowserCommands(): void {
   })
   setManagedBrowserProfileDeleter(async (owner) =>
     (
-      await importWithBrowserHub(
-        () => import('../browser/sessions/profiles/browser-managed-session-profiles')
-      )
+      await import('../browser/sessions/profiles/browser-managed-session-profiles')
     ).deleteManagedBrowserProfile(owner)
   )
 }

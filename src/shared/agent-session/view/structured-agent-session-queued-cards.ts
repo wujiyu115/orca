@@ -110,12 +110,6 @@ type QueuedMessageCardSession = {
   steersInTranscript?: true
 }
 
-type QueuePauseCard = Pick<AgentSessionQueuedMessage, 'queuePaused' | 'unattended'>
-
-function queuedMessageShowsQueuePause(message: QueuePauseCard, queuePaused = false): boolean {
-  return queuePaused && (message.unattended !== true || message.queuePaused !== false)
-}
-
 /** A person's steer the running turn will take in: never a card where the transcript draws it. */
 export function queuedMessageSteersIn(
   message: AgentSessionQueuedMessage,
@@ -173,7 +167,7 @@ export function projectQueuedMessageCards(
         ? 'returned'
         : message.paused
           ? 'paused'
-          : queuedMessageShowsQueuePause(message, session.queuePaused)
+          : session.queuePaused
             ? 'queue-paused'
             : 'turn'
     const taskWait = targetsOtherAgent && session.nextWhileMonitoring === message.messageId
@@ -228,18 +222,22 @@ export function projectQueuedMessageCards(
 }
 
 export function queuedMessageShowsAsCard(
-  message: QueuePauseCard & Pick<AgentSessionQueuedMessage, 'state' | 'paused' | 'body'>,
+  message: Pick<AgentSessionQueuedMessage, 'state' | 'paused' | 'body'>,
   queuePaused: boolean
 ): boolean {
   return (
-    message.state === 'returned' ||
-    !!message.paused ||
-    queuedMessageShowsQueuePause(message, queuePaused) ||
-    !ORCA_SENDS.has(message.body.origin)
+    message.state === 'returned' || !!message.paused || queuePaused || !isOrcaSend(message.body)
   )
 }
 
-const ORCA_SENDS = new Set<unknown>(['bot-created', 'card-answer', 'took-over', 'automation-run'])
+function isOrcaSend(body: AgentSessionQueuedMessage['body']): boolean {
+  return (
+    body.origin === 'bot-created' ||
+    body.origin === 'card-answer' ||
+    body.origin === 'took-over' ||
+    body.origin === 'automation-run'
+  )
+}
 
 /** Later sends queue behind commands even with follow-ups off; individually held cards do not block them. */
 function commandCardWaiting(

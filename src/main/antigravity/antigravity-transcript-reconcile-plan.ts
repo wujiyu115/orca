@@ -28,8 +28,7 @@ import {
   findRewoundTurnGroup,
   isContinuedOutsideDivider,
   isProtectedReconcileStatusRow,
-  type AntigravityTranscriptTurn,
-  type PositionedJournalItem
+  type AntigravityTranscriptTurn
 } from './antigravity-transcript-turn-matching'
 
 const ALL_RECONCILE_KINDS: readonly JournalPreviewKind[] = [
@@ -68,7 +67,6 @@ export async function planAntigravityReconcileBatches(input: {
   baseline: AntigravityJournalView
   transcriptTurns: readonly AntigravityTranscriptTurn[]
   matchedPrefix: number
-  preservedTurnItemIds?: ReadonlySet<string>
   history: StructuredAgentSessionHistoryJournal
   signal: AbortSignal
   check: () => void
@@ -98,9 +96,15 @@ export async function planAntigravityReconcileBatches(input: {
         matchedPrefix > 0
           ? journalTurns[matchedPrefix - 1]!.endPosition
           : baseline.conversationFloorPosition
+      const keptTurnItemIds = new Set(
+        journalTurns.slice(0, matchedPrefix).flatMap((turn) => [...turn.turnItemIds])
+      )
       const rewoundTurnIndexByTurnItemId = new Map<string, number>()
       const rewoundUserItemIds = new Set<string>()
-      const rewoundTurnStarts: { index: number; startPosition: PositionedJournalItem }[] = []
+      const rewoundTurnStarts: {
+        index: number
+        startPosition: (typeof journalTurns)[number]['startPosition']
+      }[] = []
       for (let index = matchedPrefix; index < journalTurns.length; index++) {
         const turn = journalTurns[index]!
         rewoundTurnStarts.push({ index, startPosition: turn.startPosition })
@@ -111,15 +115,11 @@ export async function planAntigravityReconcileBatches(input: {
           rewoundTurnIndexByTurnItemId.set(turnItemId, index)
         }
       }
-      const keptTurnItemIds = new Set<string>()
-      for (let i = 0; i < matchedPrefix; i++) {
-        journalTurns[i]!.turnItemIds.forEach((id) => keptTurnItemIds.add(id))
-      }
-      input.preservedTurnItemIds?.forEach(
-        (id) => !rewoundTurnIndexByTurnItemId.has(id) && keptTurnItemIds.add(id)
-      )
       rewoundTurnStarts.sort((a, b) => compareAgentJournalItems(a.startPosition, b.startPosition))
-      const turnGroupFor = (item: PositionedJournalItem, scopedTurnId?: string): number =>
+      const turnGroupFor = (
+        item: { sequence: number; sequenceIndex: number },
+        scopedTurnId?: string
+      ): number =>
         (scopedTurnId ? rewoundTurnIndexByTurnItemId.get(scopedTurnId) : undefined) ??
         findRewoundTurnGroup(rewoundTurnStarts, item, matchedPrefix)
 
@@ -149,12 +149,11 @@ export async function planAntigravityReconcileBatches(input: {
                 }
                 const scopedTurnId =
                   item.turnScope?.kind === 'turn' ? item.turnScope.turnItemId : undefined
-                // Never delete a kept turn row or a row scoped to a kept turn unless it is a rewound turn's user opener.
+                // Never delete a row scoped to a kept turn unless it is a rewound turn's user opener.
                 if (
                   !rewoundUserItemIds.has(item.itemId) &&
-                  !rewoundTurnIndexByTurnItemId.has(item.itemId) &&
-                  ((scopedTurnId !== undefined && keptTurnItemIds.has(scopedTurnId)) ||
-                    keptTurnItemIds.has(item.itemId))
+                  scopedTurnId !== undefined &&
+                  keptTurnItemIds.has(scopedTurnId)
                 ) {
                   return
                 }

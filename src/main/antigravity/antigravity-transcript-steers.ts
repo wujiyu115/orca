@@ -1,19 +1,8 @@
 import {
-  alignOptionalAntigravityTurns,
-  hasDirtyFailureInPrefix,
-  type AntigravityTranscriptMatch
-} from './antigravity-transcript-optional-alignment'
-import {
-  createAntigravityPromptMatchCache,
-  type AntigravityPromptMatchCache
-} from './antigravity-transcript-prompt-digests'
-import {
   findAntigravityReconcileMatchedPrefix,
   type AntigravityJournalTurn,
   type AntigravityTranscriptTurn
 } from './antigravity-transcript-turn-matching'
-
-export type { AntigravityTranscriptMatch }
 
 function samePrompt(a: AntigravityJournalTurn, b: AntigravityJournalTurn): boolean {
   return (
@@ -28,12 +17,12 @@ function samePrompt(a: AntigravityJournalTurn, b: AntigravityJournalTurn): boole
   )
 }
 
-function matchAntigravitySteers(
+/** Omit an unanswered steer only if doing so shortens the tail that would be rewound. */
+export function matchAntigravityTranscript(
   journalTurns: readonly AntigravityJournalTurn[],
-  transcriptTurns: readonly AntigravityTranscriptTurn[],
-  cache: AntigravityPromptMatchCache
+  transcriptTurns: readonly AntigravityTranscriptTurn[]
 ): { journalTurns: readonly AntigravityJournalTurn[]; matchedPrefix: number } {
-  let matchedPrefix = findAntigravityReconcileMatchedPrefix(journalTurns, transcriptTurns, 0, cache)
+  let matchedPrefix = findAntigravityReconcileMatchedPrefix(journalTurns, transcriptTurns)
   let kept: AntigravityJournalTurn[] | undefined
   let index = 0
   let sameThrough = 0
@@ -55,8 +44,7 @@ function matchAntigravitySteers(
       const next = findAntigravityReconcileMatchedPrefix(
         kept,
         transcriptTurns,
-        Math.min(sameThrough, matchedPrefix),
-        cache
+        Math.min(sameThrough, matchedPrefix)
       )
       // With one fewer turn, even the same prefix leaves fewer turns to rewind.
       if (next >= matchedPrefix) {
@@ -69,39 +57,4 @@ function matchAntigravitySteers(
     index++
   }
   return { journalTurns: kept ?? journalTurns, matchedPrefix }
-}
-
-/** Omit unrecorded steers or output-less failed turns when doing so avoids false rewinds. */
-export function matchAntigravityTranscript(
-  journalTurns: readonly AntigravityJournalTurn[],
-  transcriptTurns: readonly AntigravityTranscriptTurn[]
-): AntigravityTranscriptMatch {
-  const hasFailures = journalTurns.some((turn) => turn.unrecordedFailure === true)
-  if (!hasFailures && !journalTurns.some((turn) => turn.unansweredSteer)) {
-    return {
-      journalTurns,
-      matchedPrefix: findAntigravityReconcileMatchedPrefix(journalTurns, transcriptTurns)
-    }
-  }
-  const cache = createAntigravityPromptMatchCache()
-  const base = matchAntigravitySteers(journalTurns, transcriptTurns, cache)
-  if (!hasFailures) {
-    return base
-  }
-  const dirty = hasDirtyFailureInPrefix(base.journalTurns, transcriptTurns, base.matchedPrefix)
-  if (base.matchedPrefix === base.journalTurns.length && !dirty) {
-    return base
-  }
-  // Fast path for trailing unrecorded failures at rest without allocating DP state.
-  if (
-    base.matchedPrefix === transcriptTurns.length &&
-    !dirty &&
-    base.journalTurns.slice(base.matchedPrefix).every((turn) => turn.unrecordedFailure === true)
-  ) {
-    return {
-      journalTurns: base.journalTurns.slice(0, base.matchedPrefix),
-      matchedPrefix: base.matchedPrefix
-    }
-  }
-  return alignOptionalAntigravityTurns(journalTurns, transcriptTurns, base, cache)
 }

@@ -74,17 +74,12 @@ export function RuntimeServerRowDetails({
                   'auto.components.settings.serverList.tailscaleTip',
                   'This is a Tailscale address, so both computers need to be signed in to the same tailnet.'
                 )
-              : kind === 'vpn'
+              : kind === 'loopback'
                 ? t(
-                    'auto.components.settings.serverList.vpnTip',
-                    'This is a VPN address, such as Tailscale, so both computers need to be on the same VPN.'
+                    'auto.components.settings.serverList.loopbackTip',
+                    'A 127.0.0.1 address works only through an SSH tunnel.'
                   )
-                : kind === 'loopback'
-                  ? t(
-                      'auto.components.settings.serverList.loopbackTip',
-                      'A 127.0.0.1 address works only through an SSH tunnel.'
-                    )
-                  : ''
+                : ''
           ])}
         </p>
       ) : null}

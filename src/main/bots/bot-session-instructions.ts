@@ -67,7 +67,6 @@ export async function botSessionInstructions(
         startsFresh(record),
         {
           block: botRulesBlock(agent),
-          agent,
           name: bot.name,
           delivered: rulesDelivered(record),
           recorded: record.instructionsKey ?? null,

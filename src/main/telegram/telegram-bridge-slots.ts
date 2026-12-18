@@ -14,7 +14,6 @@ import { handleTelegramTurnEndReply } from './telegram-reply-drain'
 import type { TelegramStateStore } from './telegram-state-store'
 
 const TYPING_REFRESH_MS = 4_500
-const MAX_UNBOUND_SLOT_TTL_MS = 10 * 60_000
 
 export const telegramDeliveryId = (botId: string, chatId: number, msgId: number): string =>
   `tg:${botId}:${chatId}:${msgId}`
@@ -81,10 +80,7 @@ export function createTelegramTurnUi(p: {
           if (!slot.active) {
             return
           }
-          if (
-            isTurnGone(slot.externalId, slot) ||
-            (slot.turnId === undefined && now() - slot.startedAt >= MAX_UNBOUND_SLOT_TTL_MS)
-          ) {
+          if (isTurnGone(slot.externalId, slot)) {
             void ui.finishSlot(slot.externalId, slot).then(() => onGone?.(slot))
             return
           }
@@ -303,12 +299,12 @@ export async function settleTelegramTurnEnd(params: {
     if (endedId && ui.trimSlotDeliveries(head, new Set([endedId]))) {
       await ui.persist(head)
       if (clearAck) {
-        void ackReactions.clear(telegramBotId, [endedId]).catch(() => undefined)
+        await ackReactions.clear(telegramBotId, [endedId])
       }
     } else {
       await ui.finishSlot(externalId)
       if (clearAck) {
-        void ackReactions.clear(telegramBotId, head.deliveryIds).catch(() => undefined)
+        await ackReactions.clear(telegramBotId, head.deliveryIds)
       }
     }
   }

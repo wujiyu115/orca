@@ -311,23 +311,16 @@ export function MobileNativeChatComposer({
                 mentionBots={mentionBots}
                 draftScopeKey={draftScopeKey}
                 onChangeText={menu.onFieldChange}
-                onKeyboardSubmit={(afterDraftInHold) => {
+                onKeyboardSubmit={() => {
                   if (menu.submit()) {
-                    return false
+                    return
                   }
                   if (editSession || value.trim() !== '' || attachmentCount > 0) {
                     void handleSend(editSession ? undefined : { alternate: true }, true)
-                    return !editSession
-                  }
-                  if (!(
-                    afterDraftInHold &&
-                    followUp?.offersChoice === true &&
-                    followUp.action === 'steer'
-                  )) {
+                  } else {
                     // Nothing of its own to send, so the head card goes; the queue decides whether it may.
-                    headChord?.run(followUp?.offersChoice === true)
+                    headChord?.run(followUp?.action === 'queue' && followUp.offersChoice)
                   }
-                  return false
                 }}
                 {...fieldFocusProps}
                 onWebPaste={onWebPaste}
@@ -383,11 +376,24 @@ export function MobileNativeChatComposer({
                 />
               ) : (
                 <MobileNativeChatComposerSendSlot
-                  {...{ fieldRef, value, draftScopeKey, attachmentCount, structured, agent }}
-                  {...{ followUp, canSend, sending, stop, mic, micLive, sendDisabled }}
+                  {...{
+                    fieldRef,
+                    value,
+                    draftScopeKey,
+                    attachmentCount,
+                    structured,
+                    agent,
+                    followUp,
+                    canSend,
+                    sending,
+                    stop,
+                    mic
+                  }}
+                  micLive={micLive}
                   snapshot={sessionOptions?.controller.snapshot}
                   steerHead={headChord}
                   pickerOpen={menu.rows.length > 0}
+                  sendDisabled={sendDisabled}
                   attaching={isAttaching || filesUploading || micLive}
                   onSend={(intent, keepFocus) => void handleSend(intent, keepFocus)}
                   onWidth={collapse.onSlotWidth}

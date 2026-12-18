@@ -1,0 +1,192 @@
+name: Fork sync and Windows release
+
+on:
+  schedule:
+    - cron: '17 19 * * *' # 03:17 China Standard Time
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+concurrency:
+  group: fork-windows
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    if: github.repository == 'wujiyu115/orca' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.merge.outputs.sha }}
+      upstream_version: ${{ steps.merge.outputs.upstream_version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Merge upstream without rewriting fork history
+        id: merge
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags https://github.com/stablyai/orca.git refs/heads/main
+          upstream=$(git rev-parse FETCH_HEAD)
+          if ! git merge-base --is-ancestor "$upstream" HEAD; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            if ! git merge --no-ff --no-commit "$upstream"; then
+              # Only an in-progress merge with unmerged paths can be recovered here.
+              git rev-parse --verify MERGE_HEAD >/dev/null
+              [[ -n $(git ls-files --unmerged) ]] || exit 1
+            fi
+            # GITHUB_TOKEN cannot update workflows. Keep the fork's automation under local control.
+            echo 'Upstream workflow changes kept out of this sync' >> "$GITHUB_STEP_SUMMARY"
+            git diff --name-status HEAD..."$upstream" -- .github/workflows >> "$GITHUB_STEP_SUMMARY"
+            git restore --source=HEAD --staged --worktree -- .github/workflows
+            if [[ -n $(git ls-files --unmerged) ]]; then
+              git diff --name-only --diff-filter=U | tee -a "$GITHUB_STEP_SUMMARY"
+              echo '::error::Resolve conflicts locally and push main. Nothing was pushed.'
+              exit 1
+            fi
+            git commit -m "Merge stablyai/orca main (${upstream:0:12}) into fork"
+            git push origin HEAD:refs/heads/main
+          fi
+          sha=$(git rev-parse HEAD)
+          if [[ $GITHUB_EVENT_NAME != workflow_dispatch ]]; then
+            released=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq \
+              '.[] | select(.draft == false and (.tag_name | test("^v[0-9.]+-hourly\\."))) | .target_commitish')
+            if grep -Fxq "$sha" <<< "$released"; then
+              echo "Already published $sha" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
+          version=$(gh api repos/stablyai/orca/releases/latest --jq .tag_name)
+          [[ $version =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "upstream_version=$version" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: sync
+    if: needs.sync.outputs.sha != ''
+    runs-on: windows-2022
+    timeout-minutes: 90
+    outputs:
+      version: ${{ steps.identity.outputs.version }}
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      ORCA_BUILD_COMMIT: ${{ needs.sync.outputs.sha }}
+      ORCA_WIN_HOURLY: '1'
+      JOBS: max
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.sync.outputs.sha }}
+          persist-credentials: false
+      - uses: pnpm/setup@v2
+        with:
+          install: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+      - name: Resolve hourly version
+        id: identity
+        shell: bash
+        env:
+          ORCA_PUBLISHED_VERSIONS: ${{ needs.sync.outputs.upstream_version }}
+        run: |
+          set -euo pipefail
+          version=$(node config/scripts/release/versioning/hourly-build-version.mjs | sed -n 's/^version=//p')
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+-hourly\.[0-9]{12}$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "ORCA_HOURLY_BUILD_VERSION=$version" >> "$GITHUB_ENV"
+      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/install-mobile-dependencies
+      - name: Configure the fork's hourly update feed
+        shell: bash
+        run: |
+          set -euo pipefail
+          node config/scripts/desktop-distribution/channel-policy/verify-dev-channel-packaging.mjs --channel=hourly --platform=win32
+          node --input-type=commonjs <<'NODE'
+          const fs = require('node:fs')
+          const path = 'src/shared/updater/release-channel.ts'
+          const source = fs.readFileSync(path, 'utf8')
+          const feed = source.replace("'stablyai/orca-hourly'", `'${process.env.GITHUB_REPOSITORY}'`)
+          if (feed === source) throw new Error('Upstream hourly feed changed')
+          fs.writeFileSync(path, feed)
+          NODE
+          cat > config/fork-builder.cjs <<'NODE'
+          const config = require('./electron-builder.config.cjs')
+          const [owner, repo] = process.env.GITHUB_REPOSITORY.split('/')
+          module.exports = { ...config, publish: { ...config.publish, owner, repo } }
+          NODE
+      - run: pnpm build:release
+      - uses: ./.github/actions/build-bun-aot-runtime-asset
+      - run: pnpm run ensure:electron-runtime
+      - name: Package unsigned Windows installer
+        env:
+          ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
+        run: pnpm exec electron-builder --config config/fork-builder.cjs --win --x64 --publish never
+      - name: Check installer and update metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in orca-windows-setup.exe orca-windows-setup.exe.blockmap latest.yml; do
+            test -s "dist/$file"
+          done
+          grep -F "version: $ORCA_HOURLY_BUILD_VERSION" dist/latest.yml
+          grep -F "owner: $GITHUB_REPOSITORY_OWNER" dist/win-unpacked/resources/app-update.yml
+          grep -Fx "repo: ${GITHUB_REPOSITORY#*/}" dist/win-unpacked/resources/app-update.yml
+          shopt -s nullglob
+          for asset in .build/bun-aot-runtime/orca-runtime-*; do
+            cp "$asset" dist/
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fork-windows
+          path: |
+            dist/orca-windows-setup.exe
+            dist/orca-windows-setup.exe.blockmap
+            dist/latest.yml
+            dist/orca-runtime-*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+          overwrite: true
+
+  publish:
+    needs: [sync, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: fork-windows
+          path: dist
+      - name: Publish fork prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.sync.outputs.sha }}
+          VERSION: ${{ needs.build.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+-hourly\.[0-9]{12}$ ]]
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [[ $head != "$SHA" ]]; then
+            echo 'Skipped stale build because main advanced.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh release create "v$VERSION" dist/* --repo "$GITHUB_REPOSITORY" --target "$SHA" \
+            --prerelease --title "Orca fork $VERSION" \
+            --notes "Unofficial unsigned Windows x64 build of $GITHUB_REPOSITORY at $SHA."
